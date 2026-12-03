@@ -1,0 +1,70 @@
+.brand-logo {
+  position: relative;
+  isolation: isolate;
+  display: inline-block;
+  padding: 12px 28px;
+  overflow: visible !important;
+  line-height: 1.5;
+  text-decoration: none;
+  text-align: center;
+}
+
+.brand-logo__watermark {
+  position: absolute;
+  z-index: -1;
+  top: 43%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  color: rgb(192 197 206 / 34%);
+  font-family: 'Great Vibes', cursive;
+  font-size: 88px;
+  line-height: 1;
+  pointer-events: none;
+}
+
+.brand-logo__name {
+  display: block;
+  position: relative;
+  z-index: 1;
+  background: linear-gradient(180deg, #fff 0%, #e2e5ea 65%, #b8bec7 100%);
+  background-clip: text;
+  color: transparent;
+  font-family: 'Great Vibes', cursive;
+  font-size: 36px;
+  line-height: 1.5;
+  white-space: nowrap;
+  text-shadow: 0 1px 8px rgb(255 255 255 / 12%);
+}
+
+.brand-logo__caption {
+  display: block;
+  position: relative;
+  z-index: 1;
+  color: #d4d8df;
+  font-family: 'Plus Jakarta Sans', 'Segoe UI', sans-serif;
+  font-size: 10px;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.brand-logo--compact {
+  padding-block: 10px;
+}
+
+.brand-logo--compact .brand-logo__name {
+  font-size: 30px;
+}
+
+.brand-logo--compact .brand-logo__watermark {
+  font-size: 76px;
+}
+
+@media (max-width: 520px) {
+  .brand-logo--compact .brand-logo__name {
+    font-size: 26px;
+  }
+
+  .brand-logo--compact .brand-logo__watermark {
+    font-size: 68px;
+  }
+}

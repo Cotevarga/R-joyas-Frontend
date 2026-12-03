@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 640">
+  <rect width="640" height="640" fill="#08080a"/>
+  <rect x="24" y="24" width="592" height="592" rx="18" fill="none" stroke="#c0c5ce" stroke-width="2"/>
+  <path d="M320 168c-45 0-82 37-82 82 0 62 82 158 82 158s82-96 82-158c0-45-37-82-82-82zm0 115a33 33 0 1 1 0-66 33 33 0 0 1 0 66z" fill="#c0c5ce"/>
+  <text x="320" y="474" fill="#f2f4f8" text-anchor="middle" font-family="serif" font-size="32">R Joyas de Plata</text>
+  <text x="320" y="515" fill="#a8b0ba" text-anchor="middle" font-family="sans-serif" font-size="18">Plata 925</text>
+</svg>
