@@ -34,6 +34,24 @@ export function isValidChileanRut(value) {
   return rut.slice(-1) === expected;
 }
 
-export function productImageUrl(imageUrl) {
-  return imageUrl || '/placeholder-jewel.svg';
+export function resolveProductImage(imageUrl, sku) {
+  const candidates = [];
+  if (typeof imageUrl === 'string' && imageUrl.trim()) candidates.push(imageUrl.trim());
+  const safeSku = String(sku || '').trim();
+  if (safeSku) {
+    const encodedSku = encodeURIComponent(safeSku);
+    for (const extension of ['jpg', 'jpeg', 'png', 'webp']) {
+      candidates.push(`/uploads/fotos/${encodedSku}.${extension}`);
+    }
+  }
+  candidates.push('/placeholder-jewel.svg');
+  return [...new Set(candidates)];
+}
+
+export function productImageUrl(imageUrl, sku) {
+  return resolveProductImage(imageUrl, sku)[0];
+}
+
+export function cartItemKey(item) {
+  return JSON.stringify([item.id, item.selectedSize || '', item.engraving || '']);
 }

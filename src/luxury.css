@@ -98,6 +98,42 @@
   max-width: 260px;
 }
 
+.sticky-filter-bar {
+  position: sticky;
+  top: var(--navbar-exact-height, 88px);
+  z-index: 95;
+  flex-wrap: nowrap;
+  align-items: center;
+  max-width: 100%;
+  margin: 0 0 1.5rem;
+  padding: .8rem 0;
+  border-bottom: 1px solid rgb(192 197 206 / 62%);
+  background: rgb(255 255 255 / 96%);
+  backdrop-filter: blur(12px);
+}
+
+.sticky-filter-bar .catalog-search {
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: none;
+}
+
+.sticky-filter-bar > select {
+  flex: 0 0 min(280px, 38%);
+  width: auto;
+  max-width: none;
+  min-height: 48px;
+  padding: .7rem 1rem;
+  border: 1px solid #c0c5ce;
+  border-radius: 999px;
+  background-color: #fff;
+}
+
+.sticky-filter-bar .catalog-search input {
+  min-width: 0;
+  padding: .7rem 0;
+}
+
 .nav-icon-link {
   border: 0;
   background: transparent;
@@ -320,6 +356,133 @@
   margin: 0 auto 2rem;
 }
 
+.blog-filters.sticky-filter-bar {
+  max-width: 850px;
+  margin: 0 auto 2rem;
+}
+
+.cart-items {
+  display: grid;
+  gap: .75rem;
+}
+
+.cart-item {
+  display: grid;
+  grid-template-columns: 88px minmax(0, 1fr) auto auto auto;
+  align-items: center;
+  gap: 1rem;
+  padding: .9rem;
+  border: 1px solid #e0e3e8;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.cart-item__image {
+  width: 88px;
+  height: 88px;
+  border-radius: 8px;
+  background: #08080a;
+  object-fit: cover;
+}
+
+.cart-item__details small {
+  color: #707985;
+  letter-spacing: .04em;
+}
+
+.cart-item__details h2 {
+  margin: .25rem 0;
+  font-family: 'Plus Jakarta Sans', 'Segoe UI', sans-serif;
+  font-size: 1rem;
+}
+
+.cart-item__details p {
+  margin: 0 0 .25rem;
+  color: #65676d;
+  font-size: .85rem;
+}
+
+.cart-item__quantity {
+  display: inline-flex;
+  align-items: center;
+  gap: .65rem;
+}
+
+.cart-item__quantity button {
+  width: 2rem;
+  height: 2rem;
+  border: 1px solid #c0c5ce;
+  border-radius: 50%;
+  background: #fff;
+}
+
+.cart-item__quantity button:disabled {
+  opacity: .45;
+}
+
+.cart-item__remove {
+  border: 0;
+  background: transparent;
+  color: #8d1824;
+  font-weight: 700;
+}
+
+.cart-item__subtotal {
+  white-space: nowrap;
+}
+
+.blog-card__image {
+  width: 100%;
+  max-height: 190px;
+  margin-bottom: 1rem;
+  border-radius: 9px;
+  object-fit: cover;
+}
+
+.blog-article__image {
+  display: block;
+  width: 100%;
+  max-height: 420px;
+  margin: 2rem 0;
+  border-radius: 12px;
+  object-fit: cover;
+}
+
+.editorial-admin .admin-form label {
+  display: grid;
+  gap: .4rem;
+}
+
+.editorial-admin .admin-form .editorial-admin__wide {
+  grid-column: 1 / -1;
+}
+
+.editorial-admin .admin-form textarea {
+  width: 100%;
+}
+
+.editorial-admin .admin-form input[type="checkbox"] {
+  width: auto;
+}
+
+.receipt > .brand-logo--dark {
+  margin: 0 auto 1.2rem;
+}
+
+.auth > section {
+  max-width: 520px;
+  margin: 20px auto;
+  padding: 28px;
+  border-radius: 14px;
+  background: #fff;
+  text-align: center;
+}
+
+.auth > section .btn-silver {
+  display: inline-block;
+  margin: .5rem 0;
+}
+
 .blog-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -480,12 +643,24 @@
   .admin-layout { grid-template-columns: 1fr; }
   .admin-sidebar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .shipping-rate-row { grid-template-columns: 1fr 1fr; }
+  .cart-item { grid-template-columns: 72px minmax(0, 1fr) auto; }
+  .cart-item__image { width: 72px; height: 72px; }
+  .cart-item__subtotal { grid-column: 2; }
+  .cart-item__remove { grid-column: 3; grid-row: 2; }
 }
 
 @media (max-width: 600px) {
   .blog-grid { grid-template-columns: 1fr; }
   .admin-sidebar { grid-template-columns: 1fr; }
   .shipping-rate-row { grid-template-columns: 1fr; }
+  .sticky-filter-bar { flex-wrap: wrap; }
+  .sticky-filter-bar .catalog-search,
+  .sticky-filter-bar > select { flex-basis: 100%; width: 100%; max-width: none; }
+  .cart-item { grid-template-columns: 64px minmax(0, 1fr); gap: .75rem; }
+  .cart-item__image { width: 64px; height: 64px; }
+  .cart-item__quantity { grid-column: 2; }
+  .cart-item__subtotal { grid-column: 2; }
+  .cart-item__remove { grid-column: 2; grid-row: auto; justify-self: start; }
 }
 
 @media (prefers-reduced-motion: reduce) {
