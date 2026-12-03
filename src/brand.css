@@ -60,14 +60,34 @@
 }
 
 .brand-logo--dark {
-  padding: 8px 18px;
+  align-self: center;
+  padding: 14px 28px;
 }
 
-.brand-logo__dark-image {
-  display: block;
-  width: min(100%, 360px);
-  height: auto;
-  margin: 0 auto;
+.brand-logo--dark .brand-logo__watermark {
+  top: 44%;
+  background: linear-gradient(180deg, #4a4d55 0%, #2b2d33 100%);
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  -webkit-text-stroke: 1px #1c1c1e;
+  font-size: 116px;
+}
+
+.brand-logo--dark .brand-logo__name {
+  background: linear-gradient(180deg, #e6e9ef 0%, #9ca3af 55%, #525760 100%);
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  -webkit-text-stroke: 0.8px #1c1c1e;
+  filter: drop-shadow(0 1px 1px rgb(28 28 30 / 35%));
+  font-size: 44px;
+}
+
+.brand-logo--dark .brand-logo__caption {
+  color: #303238;
 }
 
 @media (max-width: 520px) {
@@ -79,7 +99,7 @@
     font-size: 68px;
   }
 
-  .brand-logo__dark-image {
-    width: min(100%, 300px);
+  .brand-logo--dark .brand-logo__name {
+    font-size: 38px;
   }
 }

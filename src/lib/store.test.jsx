@@ -111,6 +111,16 @@ describe('carrito visible', () => {
 });
 
 describe('identidad y acceso Google', () => {
+  it('renders the dark brand in the shared script style without a raster image', () => {
+    const { container } = render(<BrowserRouter><BrandLogo variant="dark" /></BrowserRouter>);
+    const logo = container.querySelector('.brand-logo--dark');
+
+    expect(screen.getByText('R')).toBeTruthy();
+    expect(screen.getByText('Joyas de Plata')).toBeTruthy();
+    expect(screen.getByText('Plata 925 • Rodrigo González')).toBeTruthy();
+    expect(logo.querySelector('img')).toBeNull();
+  });
+
   it('renders the full brand layers and offers a configuration fallback without a client ID', () => {
     render(<BrowserRouter><><BrandLogo /><GoogleAuthOption onCredential={vi.fn()} /></></BrowserRouter>);
     expect(screen.getByText('Joyas de Plata')).toBeTruthy();
