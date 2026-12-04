@@ -16,7 +16,9 @@ async function adminApi(path, options = {}) {
     credentials: 'include'
   });
   if (!response.ok) {
-    let message = 'No se pudo completar la solicitud.';
+    let message = response.status === 403
+      ? 'Tu cuenta no tiene permisos de administración. Cierra sesión y vuelve a entrar con una cuenta administradora.'
+      : 'No se pudo completar la solicitud.';
     try {
       message = (await response.json()).message || message;
     } catch {

@@ -14,7 +14,7 @@ async function api(path,options={}) {
  const token=localStorage.getItem('rjoyas_token');
  const isFormData=options.body instanceof FormData;
  const res=await fetch(path.startsWith('/api')?path:API+path,{...options,headers:{...(isFormData?{}:{'Content-Type':'application/json'}),...(token?{Authorization:`Bearer ${token}`} :{}),...options.headers},credentials:'include'});
- if(!res.ok){let msg='Error en la solicitud';try{msg=(await res.json()).message||msg}catch{}throw new Error(msg);}
+ if(!res.ok){let msg=res.status===403?'Tu cuenta no tiene permisos de administración. Cierra sesión y vuelve a entrar con una cuenta administradora.':'Error en la solicitud';try{msg=(await res.json()).message||msg}catch{}throw new Error(msg);}
  return res.status===204?null:res.json();
 }
 const AuthContext=createContext(null);
