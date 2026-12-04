@@ -188,6 +188,24 @@ describe('desglose de IVA visible solo en la boleta', () => {
       expect(container.querySelector('.hero-slide').style.backgroundImage).not.toContain('linear-gradient');
     });
 
+    it('reproduce videos en banners activos sin cargar videos de los demás slides', async () => {
+      vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: async () => [
+          { id: 21, title: 'Campaña en video', imageUrl: '/uploads/fotos/hero.mp4', mediaType: 'VIDEO', active: true },
+          { id: 22, title: 'Imagen', imageUrl: '/uploads/fotos/A001.jpg', mediaType: 'IMAGE', active: true }
+        ]
+      }));
+
+      const { container } = render(<HeroCarousel />);
+      expect(await screen.findByRole('heading', { name: 'Campaña en video' })).toBeTruthy();
+      expect(container.querySelector('.hero-slide__video').getAttribute('src')).toBe('/uploads/fotos/hero.mp4');
+      expect(container.querySelectorAll('.hero-slide__video')).toHaveLength(1);
+      fireEvent.click(screen.getByRole('button', { name: 'Imagen siguiente' }));
+      expect(container.querySelector('.hero-slide__video')).toBeNull();
+    });
+
     it('mantiene clickeable la imagen del hero aunque muestre título y botón', async () => {
       vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
         ok: true,
@@ -234,6 +252,23 @@ describe('desglose de IVA visible solo en la boleta', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Cerrar promoción' }));
       expect(sessionStorage.getItem('rjoyas_promo_dismissed:11')).toBe('true');
       expect(screen.queryByRole('dialog')).toBeNull();
+    });
+
+    it('reproduce videos en las ventanas y mantiene disponible el enlace de campaña', async () => {
+      vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: async () => [{
+          id: 23, active: true, title: 'Video especial', imageUrl: '/uploads/fotos/promo.mp4',
+          mediaType: 'VIDEO', buttonUrl: '/catalogo'
+        }]
+      }));
+
+      const { container } = render(<PromoModal />);
+      expect(await screen.findByRole('dialog', { name: 'Video especial' })).toBeTruthy();
+      expect(container.querySelector('.promo-modal__video').getAttribute('src')).toBe('/uploads/fotos/promo.mp4');
+      expect(container.querySelector('.promo-modal__video').hasAttribute('controls')).toBe(true);
+      expect(screen.getByRole('link', { name: 'Ver promoción' }).getAttribute('href')).toBe('/catalogo');
     });
   });
 
@@ -288,7 +323,7 @@ describe('identidad y acceso Google', () => {
   });
 
   describe('administración de campañas', () => {
-    it('ofrece acceso a banners y ventanas flotantes, con título opcional e imagen obligatoria', () => {
+    it('ofrece acceso a banners y ventanas flotantes, con título opcional y medio obligatorio', () => {
       vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
         ok: true,
         status: 200,
@@ -299,7 +334,28 @@ describe('identidad y acceso Google', () => {
 
       expect(screen.getByRole('link', { name: 'Ventanas flotantes' }).getAttribute('href')).toBe('/admin/promo-modal');
       expect(screen.getByPlaceholderText('Título editorial').required).toBe(false);
+      expect(screen.getByLabelText('Tipo de medio').value).toBe('IMAGE');
       expect(screen.getByPlaceholderText('https://... o /uploads/...').required).toBe(true);
+      expect(screen.getByLabelText('Subir imagen o video').accept).toContain('video/mp4');
+    });
+
+    it('sube un video de banner y marca su medio como VIDEO', async () => {
+      const fetch = vi.fn(async (url) => ({
+        ok: true,
+        status: 200,
+        json: async () => url.includes('/admin/media/videos')
+          ? { videoUrl: '/uploads/fotos/banner.mp4', storage: 'local' }
+          : []
+      }));
+      vi.stubGlobal('fetch', fetch);
+
+      render(<MemoryRouter><CampaignAdmin type="hero" /></MemoryRouter>);
+      const video = new File(['video'], 'banner.mp4', { type: 'video/mp4' });
+      fireEvent.change(screen.getByLabelText('Subir imagen o video'), { target: { files: [video] } });
+
+      await waitFor(() => expect(screen.getByLabelText('Tipo de medio').value).toBe('VIDEO'));
+      expect(screen.getByPlaceholderText('https://... o /uploads/...').value).toBe('/uploads/fotos/banner.mp4');
+      expect(fetch).toHaveBeenCalledWith(expect.stringContaining('/admin/media/videos'), expect.objectContaining({ method: 'POST' }));
     });
 
     it('permite elegir una categoría como destino del banner', () => {

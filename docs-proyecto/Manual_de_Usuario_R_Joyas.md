@@ -30,8 +30,10 @@ Los banners y las ventanas promocionales pueden enlazar directamente a una secci
 4. Completa los datos de contacto y RUT.
 5. Selecciona retiro, envío a domicilio o envío por pagar si la tienda lo habilitó.
 6. Si eliges despacho, selecciona región y comuna con cobertura disponible.
-7. Revisa subtotal, despacho e IVA cuando el desglose esté habilitado y continúa con Flow.
-8. En sandbox sin credenciales, confirma la compra de demostración. En producción, completa el pago en la página de Flow.
+7. Revisa subtotal, despacho e IVA cuando el desglose esté habilitado y elige uno de los medios de pago disponibles: Flow, Webpay, Mercado Pago, transferencia o WhatsApp.
+8. Sigue las instrucciones del medio elegido. En sandbox, Flow permite confirmar una compra de demostración; en transferencia o WhatsApp, espera la confirmación de la tienda.
+
+Las órdenes pendientes reservan el stock por 15 minutos. Si la reserva vence antes de completar el pago, la disponibilidad se vuelve a validar al recibir la confirmación.
 
 ### Comprobante, contacto y WhatsApp
 - El comprobante se abre en `/comprobante/<código-de-venta>` y puede imprimirse con **Imprimir comprobante**.
@@ -45,14 +47,16 @@ Inicia sesión con una cuenta cuyo rol sea `ADMIN`. El panel no se muestra a cli
 | Sección | Uso |
 |---|---|
 | Dashboard e inventario | Crear o editar productos, cargar imágenes, gestionar SKU, categoría, costo, precio, descuento, stock, peso, descripción y estado. El costo y el margen son visibles solo para administradores. |
-| Ventas, boletas y notas de crédito | Revisar órdenes y comprobantes, cancelar órdenes pendientes y emitir devoluciones parciales o totales de ventas pagadas. |
+| Ventas, boletas y notas de crédito | Registrar ventas de mostrador con el POS, revisar órdenes y comprobantes, confirmar pagos manuales, cancelar órdenes pendientes y emitir devoluciones parciales o totales de ventas pagadas. |
 | Clientes y usuarios | Consultar clientes y administrar cuentas, datos y roles. No es posible desactivar ni eliminar la cuenta administradora con la que se está operando. |
-| Banners y ventanas flotantes | Administrar el carrusel de inicio y múltiples ventanas promocionales. Las imágenes son obligatorias; los textos son opcionales. |
+| Banners y ventanas flotantes | Administrar el carrusel de inicio y múltiples ventanas promocionales con imágenes o videos. Los videos MP4 y WebM pueden pesar hasta 100 MB; en la tienda se reproducen silenciados y en bucle. |
 | Blog y Quiénes Somos | Mantener artículos publicados y editar títulos y párrafos de historia, calidad de Plata 925 y compromiso del equipo. |
 | Mensajes y reclamos | Revisar mensajes y cambiar su estado a NUEVO, EN_REVISION o RESUELTO. |
 | Envíos e impuestos | Activar/desactivar cobro de envío, IVA y envío por pagar; filtrar comunas por región o texto, fijar tarifa y habilitar cobertura. |
 | Medios de pago | Habilitar o deshabilitar los medios disponibles y configurar los datos requeridos por cada proveedor. Las claves se guardan protegidas y no se vuelven a mostrar. |
 | Reportes | Seleccionar fechas o un período predefinido, exportar el libro consolidado `.xlsx` e imprimir secciones individuales o el conjunto. |
+
+Los reportes impresos y exportados incluyen los totales de cada sección: ventas pagadas y canceladas, montos brutos y cancelados, notas de crédito y reembolsos, usuarios registrados, productos y unidades en stock. El inventario refleja el stock actual, independientemente de las fechas seleccionadas; su valorización usa el costo registrado e indica cuántos productos no tienen costo. El monto bruto pagado incluye ventas devueltas con nota de crédito y no descuenta reembolsos, que se muestran por separado. Los demás totales respetan los filtros del reporte.
 
 ### Administrar banners y ventanas promocionales
 1. En el panel, abre **Banners y Ventanas Flotantes** y elige la pestaña **Carrusel de banners** o **Ventanas flotantes**.

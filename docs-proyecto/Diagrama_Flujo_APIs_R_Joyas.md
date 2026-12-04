@@ -1,6 +1,6 @@
 # Diagramas de Flujo de APIs - R Joyas de Plata
 
-Los diagramas reflejan los controladores y servicios actuales. El endpoint de refresh se muestra como no implementado (HTTP 501); Flow llama al endpoint de confirmación y el backend consulta el estado de la transacción antes de marcar la venta pagada.
+Los diagramas reflejan los controladores y servicios actuales. El endpoint de refresh se muestra como no implementado (HTTP 501); Flow llama al endpoint de confirmación y el backend consulta el estado de la transacción antes de marcar la venta pagada. Los pedidos pendientes reservan stock durante 15 minutos sin descontarlo; al vencer la reserva, un pago tardío vuelve a validar la disponibilidad.
 
 ## 1. Autenticación JWT, intento de refresh y Google OAuth2
 
@@ -58,7 +58,7 @@ sequenceDiagram
     Logistics-->>OrderService: Valid delivery cost and tax rule
     OrderService->>DB: Lock products and verify stock
     DB-->>OrderService: Current stock and catalog prices
-    OrderService->>DB: Save pending order without stock deduction
+    OrderService->>DB: Reserve stock for 15 minutes and save pending order without deduction
     DB-->>OrderService: Sale code and order token
     OrderService-->>FlowService: Total and sale code
     FlowService->>FlowService: Sign sorted request with HMAC SHA256

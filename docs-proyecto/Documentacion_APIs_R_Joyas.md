@@ -24,6 +24,8 @@ Los errores de negocio tienen esta forma:
 
 ## Catálogo público y administración de productos
 
+Al iniciar, si la base no contiene productos, se importa el catálogo inicial desde `docs/Catálogo_2026.xlsx`. En cada arranque se agregan los SKU faltantes de `docs/Maestro_Productos.xlsx` sin modificar productos existentes; para esos productos se usa el costo y peso promedio, el `Precio Venta` y el número de filas `Disponible` de `docs/Joyas.xlsx`. Solo los productos con estado `Inactivo` se excluyen del catálogo público.
+
 | Método y URL | Auth | Request | Éxito y respuesta | Errores |
 |---|---|---|---|---|
 | `GET /products` | Público | - | `200` array de `ProductPublicDTO`, sin costos ni márgenes. | `500` |
@@ -32,7 +34,29 @@ Los errores de negocio tienen esta forma:
 | `GET /admin/products` | ADMIN | - | `200` array de `ProductAdminDTO`, incluye costo, utilidad y margen. | `403` |
 | `POST /admin/products` | ADMIN | `{"sku":"A900","title":"Aro nuevo","category":"Aros","costPrice":5000,"price":12990,"discountPercent":0,"stock":5,"weightGrams":2.4,"status":"Activo","imageUrl":"/uploads/fotos/A900.jpg","description":"Plata 925"}` | `201` objeto administrativo del producto. | `400`, `403`, `409` |
 | `PUT /admin/products/{id}` | ADMIN | Mismo formato de creación; incluye campos editables. | `200` producto actualizado. | `400`, `403`, `404`, `409` |
+| `PATCH /admin/products/{id}/stock` | ADMIN | `{"delta":3,"reason":"Reposición"}` | `200` `ProductAdminDTO`; registra el movimiento de inventario. | `400`, `403`, `404`, `409` |
 | `DELETE /admin/products/{id}` | ADMIN | `id` de ruta | `204` sin cuerpo. | `403`, `404`, `409` |
+
+| Método y URL | Auth | Request | Éxito y respuesta | Errores |
+|---|---|---|---|---|
+| `GET /admin/inventory/movements?limit=100` | ADMIN | `limit` opcional (por defecto 100; máximo 200) | `200` lista de movimientos recientes con producto, variación, stock anterior/nuevo, motivo y fecha. | `400`, `403` |
+
+## Carrusel y ventanas promocionales
+
+| Método y URL | Auth | Request | Éxito y respuesta | Errores |
+|---|---|---|---|---|
+| `GET /hero-slides` | Público | - | `200` lista de slides activos ordenados. | `500` |
+| `GET /admin/hero-slides` | ADMIN | - | `200` lista completa de slides. | `403` |
+| `POST /admin/hero-slides` | ADMIN | `SlideRequest`: `title`, `subtitle`, `imageUrl` (URL del archivo), `mediaType` (`IMAGE` por defecto o `VIDEO`), `buttonText`, `buttonUrl`, `targetUrl`, `sortOrder`, `active`. El medio es obligatorio. | `201` `SlideView`, incluye `mediaType`. | `400`, `403` |
+| `PUT /admin/hero-slides/{id}` | ADMIN | `SlideRequest`, admite los mismos campos y conserva `IMAGE` por defecto para solicitudes antiguas. | `200` `SlideView` actualizado. | `400`, `403`, `404` |
+| `PUT /admin/hero-slides/reorder` | ADMIN | Lista ordenada de IDs, por ejemplo `[3,1,2]`. | `200` lista de `SlideView`. | `400`, `403` |
+| `DELETE /admin/hero-slides/{id}` | ADMIN | `id` de ruta | `204` sin cuerpo. | `403`, `404` |
+| `GET /promo-modal` | Público | - | `200` lista de ventanas promocionales activas. | `500` |
+| `GET /admin/promo-modal` | ADMIN | - | `200` lista de ventanas promocionales. | `403` |
+| `POST /admin/promo-modal` | ADMIN | `PromoRequest`: `active`, `title`, `subtitle`, `description`, `imageUrl` (URL del archivo), `mediaType` (`IMAGE` por defecto o `VIDEO`), `buttonText`, `buttonUrl`, `targetUrl`. El medio es obligatorio. | `201` `PromoView`, incluye `mediaType`. | `400`, `403` |
+| `PUT /admin/promo-modal/{id}` | ADMIN | `PromoRequest`, admite los mismos campos y conserva `IMAGE` por defecto para solicitudes antiguas. | `200` `PromoView` actualizado. | `400`, `403`, `404` |
+| `PUT /admin/promo-modal` (legado) | ADMIN | `PromoRequest` | `200` `PromoView` actualizado. | `400`, `403` |
+| `DELETE /admin/promo-modal/{id}` | ADMIN | `id` de ruta | `204` sin cuerpo. | `403`, `404` |
 
 ## Blog y Quiénes Somos
 
@@ -59,9 +83,28 @@ El carrito vive en `localStorage`; no existe un endpoint REST `/cart`. Al crear 
 | `GET /orders/{saleCode}/invoice` | Público con código | `saleCode` de ruta | `200` `InvoiceView`, con líneas, entrega, impuesto, total y estado. | `404` |
 | `GET /admin/orders?status=pagada` | ADMIN | Query opcional `status` | `200` lista `AdminOrderView`. | `403` |
 | `PATCH /admin/orders/{saleCode}/cancel` | ADMIN | Código de venta | `200` orden cancelada si estaba pendiente de pago. | `403`, `404`, `409` |
+| `PATCH /admin/orders/{saleCode}/confirm-transfer` | ADMIN | Código de venta; sin cuerpo. | `200` `AdminOrderView` tras confirmar una transferencia bancaria. | `403`, `404`, `409` |
+| `PATCH /admin/orders/{saleCode}/confirm-manual-payment` | ADMIN | Código de venta; sin cuerpo. | `200` `AdminOrderView` tras confirmar transferencia o pago por WhatsApp. | `403`, `404`, `409` |
+| `POST /admin/pos/sales` | ADMIN | `PosSaleRequest`: cliente opcional, líneas `items` y `paymentMethod` (`CASH` o `BANK_TRANSFER`). | `200` `AdminOrderView` de la venta registrada. | `400`, `403`, `409` |
+| `PATCH /admin/orders/{saleCode}/payment-review` | ADMIN | `{"action":"APPROVE","note":"Pago verificado"}` o `{"action":"REFUND","note":"Referencia del reembolso"}`. | `200` `AdminOrderView` resuelto. | `400`, `403`, `404`, `409` |
 | `GET /admin/credit-notes` | ADMIN | - | `200` lista de notas y líneas. | `403` |
 | `GET /admin/credit-notes/{code}` | ADMIN | Código de nota | `200` detalle de nota. | `403`, `404` |
 | `POST /admin/orders/{saleCode}/credit-notes` | ADMIN | `{"reason":"Devolución","items":[{"orderItemId":20,"quantity":1}]}` | `200` nota emitida; devuelve cantidad a stock. | `400`, `403`, `404`, `409` |
+
+## Medios de pago adicionales
+
+Las rutas de creación reciben el mismo `CreateFlowOrderRequest` que `POST /payments/flow/create`. El inicio de checkout responde con `CheckoutStart`, que incluye código de venta, método, total, URL de redirección y datos de confirmación cuando correspondan.
+
+| Método y URL | Auth | Request | Éxito y respuesta | Errores |
+|---|---|---|---|---|
+| `GET /payments/methods` | Público | - | `200` métodos habilitados y datos públicos de transferencia o WhatsApp. | `500` |
+| `POST /payments/webpay/create` | Público | `CreateFlowOrderRequest` | `200` `CheckoutStart` con URL de Webpay. | `400`, `409`, `500` |
+| `POST /payments/mercadopago/create` | Público | `CreateFlowOrderRequest` | `200` `CheckoutStart` con URL de Mercado Pago. | `400`, `409`, `500` |
+| `POST /payments/transfer/create` | Público | `CreateFlowOrderRequest` | `200` `CheckoutStart` con datos bancarios y confirmación pendiente. | `400`, `409`, `500` |
+| `POST /payments/whatsapp/create` | Público | `CreateFlowOrderRequest` | `200` `CheckoutStart` con datos de contacto y confirmación pendiente. | `400`, `409`, `500` |
+| `POST /payments/webpay/return?token_ws={token}` | Retorno Transbank | Token de Transbank (`TBK_TOKEN` para rechazo). | `302` hacia comprobante tras completar el pago o a checkout si fue rechazado. | `400`, `409` |
+| `GET /payments/mercadopago/return?payment_id={id}&external_reference={saleCode}&status=approved` | Retorno Mercado Pago | Parámetros de retorno del proveedor. | `302` hacia comprobante si se aprobó; checkout en otros estados. | `400`, `409` |
+| `POST /payments/mercadopago/webhook?data.id={id}` | Webhook firmado | Notificación JSON; headers `x-signature` y `x-request-id`. | `200` tras validar firma y procesar el pago. | `400`, `409` |
 
 ## Logística, contacto y usuarios
 
@@ -84,9 +127,11 @@ El carrito vive en `localStorage`; no existe un endpoint REST `/cart`. Al crear 
 | Método y URL | Auth | Request | Éxito y respuesta | Errores |
 |---|---|---|---|---|
 | `POST /admin/media/images` | ADMIN | `multipart/form-data`, campo `image` | `200` `{"imageUrl":"/uploads/fotos/<nombre>","storage":"local"}` o URL Cloudinary. | `400`, `403`, `500` |
+| `POST /admin/media/videos` | ADMIN | `multipart/form-data`, campo `video`; acepta MP4 o WebM hasta 100 MB. | `200` `{"videoUrl":"/uploads/fotos/<nombre>.<mp4|webm>","storage":"local"}` o URL Cloudinary. | `400`, `403`, `500` |
 | `GET /admin/payment-settings` | ADMIN | - | `200` estado de configuración; nunca devuelve claves. | `403` |
 | `PUT /admin/payment-settings` | ADMIN | `{"apiKey":"...","secretKey":"...","environment":"SANDBOX","businessEmail":"ventas@example.cl","bankAccountDetails":"","clearApiKey":false,"clearSecretKey":false}` | `200` configuración sin secretos. | `400`, `403`, `500` |
-| `GET /admin/reports/export.xlsx?from=2026-01-01&to=2026-12-31` | ADMIN | Fechas ISO opcionales | `200` archivo `reporte-r-joyas.xlsx` con cuatro hojas. | `400`, `403`, `500` |
+| `GET /admin/reports/profitability?from=2026-01-01&to=2026-12-31` | ADMIN | Fechas ISO opcionales | `200` `ProfitabilityReport` con ingresos, costos, ganancia y margen por producto. | `400`, `403` |
+| `GET /admin/reports/export.xlsx?from=2026-01-01&to=2026-12-31&section=all` | ADMIN | Fechas ISO opcionales; `section`: `all`, `sales`, `credit-notes`, `users`, `catalog`, `messages` o `profitability`; `status` filtra ventas. | `200` Excel; `section=all` incluye seis hojas. | `400`, `403`, `500` |
 | `GET /admin/reports/sales.xlsx` | ADMIN | - | `200` archivo `reporte-ventas.xlsx`. | `403`, `500` |
 
 ## Notas de integración

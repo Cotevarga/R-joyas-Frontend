@@ -76,11 +76,12 @@ export function HeroCarousel() {
       {slides.map((item, index) => {
         const itemHasCopy = hasCopy(item.title, item.subtitle);
         const itemUrl = destination(item);
-        const style = {
-          backgroundImage: `${itemHasCopy ? 'linear-gradient(90deg, rgb(15 14 15 / 68%), rgb(15 14 15 / 14%)), ' : ''}url("${item.imageUrl}")`
-        };
+        const isVideo = item.mediaType === 'VIDEO';
+        const style = isVideo
+          ? {}
+          : { backgroundImage: `${itemHasCopy ? 'linear-gradient(90deg, rgb(15 14 15 / 68%), rgb(15 14 15 / 14%)), ' : ''}url("${item.imageUrl}")` };
         const props = {
-          className: `hero-slide${index === active ? ' is-active' : ''}${itemUrl ? ' hero-slide--link' : ''}${itemHasCopy ? ' hero-slide--copy' : ''}`,
+          className: `hero-slide${index === active ? ' is-active' : ''}${itemUrl ? ' hero-slide--link' : ''}${itemHasCopy ? ' hero-slide--copy' : ''}${isVideo ? ' hero-slide--video' : ''}`,
           style,
           'aria-hidden': index !== active,
           tabIndex: index === active ? 0 : -1
@@ -90,9 +91,12 @@ export function HeroCarousel() {
           event.currentTarget.onerror = null;
           event.currentTarget.src = '/placeholder-jewel.svg';
         }} />;
+        const media = isVideo
+          ? index === active && <video className="hero-slide__video" src={item.imageUrl} autoPlay muted loop playsInline aria-hidden="true" />
+          : image;
         return itemUrl
-          ? <a {...props} key={item.id || `${item.title || 'slide'}-${index}`} href={itemUrl} aria-label={`Abrir campaña ${index + 1}`}>{image}</a>
-          : <div {...props} key={item.id || `${item.title || 'slide'}-${index}`}>{image}</div>;
+          ? <a {...props} key={item.id || `${item.title || 'slide'}-${index}`} href={itemUrl} aria-label={`Abrir campaña ${index + 1}`}>{media}</a>
+          : <div {...props} key={item.id || `${item.title || 'slide'}-${index}`}>{media}</div>;
       })}
       {slideHasCopy && (
         <div className="hero-copy" key={slide.id || slide.title || active}>
@@ -144,12 +148,16 @@ export function PromoModal() {
   const title = promo.title?.trim();
   const subtitle = promo.subtitle?.trim();
   const description = promo.description?.trim();
-  const showCopy = hasCopy(title, subtitle);
+  const isVideo = promo.mediaType === 'VIDEO';
   const url = destination(promo);
+  const showCopy = hasCopy(title, subtitle) || (isVideo && Boolean(url));
   const image = <img src={promo.imageUrl} alt={title || subtitle || 'Promoción de R Joyas'} onError={(event) => {
     event.currentTarget.onerror = null;
     event.currentTarget.src = '/placeholder-jewel.svg';
   }} />;
+  const media = isVideo
+    ? <video className="promo-modal__video" src={promo.imageUrl} autoPlay muted loop playsInline controls aria-label={title || subtitle || 'Video promocional de R Joyas'} />
+    : image;
   const labelId = title ? 'promo-title' : undefined;
 
   return (
@@ -164,16 +172,16 @@ export function PromoModal() {
         aria-label={labelId ? undefined : 'Promoción'}
       >
         <button className="btn-close promo-close" type="button" aria-label="Cerrar promoción" onClick={close} />
-        {url ? (
+        {url && !isVideo ? (
           <a className="promo-modal__image-link" href={url} onClick={close}>{image}</a>
-        ) : image}
+        ) : media}
         {showCopy && (
           <div className="promo-modal__copy">
             {title && <h2 id={labelId}>{title}</h2>}
             {subtitle && <p className="promo-modal__subtitle">{subtitle}</p>}
             {description && <p>{description}</p>}
-            {promo.buttonText?.trim() && url && (
-              <a className="btn btn-primary btn-burgundy" href={url} onClick={close}>{promo.buttonText}</a>
+            {url && (promo.buttonText?.trim() || isVideo) && (
+              <a className="btn btn-primary btn-burgundy" href={url} onClick={close}>{promo.buttonText?.trim() || 'Ver promoción'}</a>
             )}
           </div>
         )}
@@ -182,8 +190,8 @@ export function PromoModal() {
   );
 }
 
-const blankSlide = { title: '', subtitle: '', imageUrl: '', buttonText: '', buttonUrl: '', targetUrl: '', sortOrder: 0, active: true };
-const blankPromo = { active: false, title: '', subtitle: '', description: '', imageUrl: '', buttonText: '', buttonUrl: '', targetUrl: '' };
+const blankSlide = { title: '', subtitle: '', imageUrl: '', mediaType: 'IMAGE', buttonText: '', buttonUrl: '', targetUrl: '', sortOrder: 0, active: true };
+const blankPromo = { active: false, title: '', subtitle: '', description: '', imageUrl: '', mediaType: 'IMAGE', buttonText: '', buttonUrl: '', targetUrl: '' };
 
 export function CampaignAdmin({ type }) {
   const isHero = type === 'hero';
@@ -212,11 +220,16 @@ export function CampaignAdmin({ type }) {
     if (!file) return;
     setError('');
     try {
+      const isVideo = file.type.startsWith('video/');
       const body = new FormData();
-      body.append('image', file);
-      const result = await request('/admin/media/images', { method: 'POST', body });
-      update((value) => ({ ...value, imageUrl: result.imageUrl }));
-      setNotice('Imagen subida correctamente.');
+      body.append(isVideo ? 'video' : 'image', file);
+      const result = await request(`/admin/media/${isVideo ? 'videos' : 'images'}`, { method: 'POST', body });
+      update((value) => ({
+        ...value,
+        imageUrl: isVideo ? result.videoUrl : result.imageUrl,
+        mediaType: isVideo ? 'VIDEO' : 'IMAGE'
+      }));
+      setNotice(`${isVideo ? 'Video' : 'Imagen'} subida correctamente.`);
     } catch (uploadError) {
       setError(uploadError.message);
     } finally {
@@ -361,8 +374,9 @@ export function CampaignAdmin({ type }) {
           <div className="row g-3">
             <div className="col-md-6"><label className="form-label">Título (opcional)<input className="form-control form-control-sm" placeholder="Título editorial" value={slide.title || ''} onChange={(event) => setSlide({ ...slide, title: event.target.value })} /></label></div>
             <div className="col-md-6"><label className="form-label">Subtítulo (opcional)<input className="form-control form-control-sm" placeholder="Subtítulo" value={slide.subtitle || ''} onChange={(event) => setSlide({ ...slide, subtitle: event.target.value })} /></label></div>
-            <div className="col-md-6"><label className="form-label">URL de imagen<input className="form-control form-control-sm" required placeholder="https://... o /uploads/..." value={slide.imageUrl || ''} onChange={(event) => setSlide({ ...slide, imageUrl: event.target.value })} /></label></div>
-            <div className="col-md-6"><label className="form-label">Subir imagen<input className="form-control form-control-sm" type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => upload(event, setSlide)} /></label></div>
+            <div className="col-md-6"><label className="form-label">URL de imagen o video<input className="form-control form-control-sm" required placeholder="https://... o /uploads/..." value={slide.imageUrl || ''} onChange={(event) => setSlide({ ...slide, imageUrl: event.target.value })} /></label></div>
+            <div className="col-md-6"><label className="form-label">Tipo de medio<select className="form-select form-select-sm" value={slide.mediaType || 'IMAGE'} onChange={(event) => setSlide({ ...slide, mediaType: event.target.value })}><option value="IMAGE">Imagen</option><option value="VIDEO">Video</option></select></label></div>
+            <div className="col-md-6"><label className="form-label">Subir imagen o video<input className="form-control form-control-sm" type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" onChange={(event) => upload(event, setSlide)} /></label></div>
             <div className="col-md-6"><label className="form-label">Texto del botón (opcional)<input className="form-control form-control-sm" placeholder="Texto del botón" value={slide.buttonText || ''} onChange={(event) => setSlide({ ...slide, buttonText: event.target.value })} /></label></div>
             <div className="col-md-6"><label className="form-label">Sección de destino<select className="form-select form-select-sm" value={selectedCategoryDestination(slide)} onChange={(event) => setSlide({ ...slide, buttonUrl: event.target.value, targetUrl: event.target.value })}><option value="">Selecciona una sección</option>{categoryDestinations.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label></div>
             <div className="col-md-6"><label className="form-label">URL específica de producto o artículo (opcional)<input className="form-control form-control-sm" placeholder="/joyas/slug o URL externa" value={selectedCategoryDestination(slide) ? '' : destination(slide)} onChange={(event) => setSlide({ ...slide, buttonUrl: event.target.value, targetUrl: event.target.value })} /></label></div>
@@ -378,10 +392,10 @@ export function CampaignAdmin({ type }) {
         <div className="campaign-list">
           {slides.map((item, index) => (
             <article className="campaign-card" key={item.id}>
-              <img src={item.imageUrl} alt="" onError={(event) => {
+              {item.mediaType === 'VIDEO' ? <video src={item.imageUrl} muted controls playsInline /> : <img src={item.imageUrl} alt="" onError={(event) => {
                 event.currentTarget.onerror = null;
                 event.currentTarget.src = '/placeholder-jewel.svg';
-              }} />
+              }} />}
               <div className="campaign-card__copy"><strong>{item.title || 'Slide sin título'}</strong><p>{item.subtitle || 'Imagen sin texto superpuesto'}</p><small>{item.active ? 'Publicada' : 'Oculta'}</small></div>
               <button className="btn btn-outline-secondary btn-sm" type="button" onClick={() => moveSlide(index, -1)} aria-label={`Subir ${item.title || 'slide'}`}><i className="bi bi-arrow-up" /></button>
               <button className="btn btn-outline-secondary btn-sm" type="button" onClick={() => moveSlide(index, 1)} aria-label={`Bajar ${item.title || 'slide'}`}><i className="bi bi-arrow-down" /></button>
@@ -397,8 +411,9 @@ export function CampaignAdmin({ type }) {
             <div className="col-md-6"><label className="form-label">Título (opcional)<input className="form-control form-control-sm" placeholder="Título" value={promo.title || ''} onChange={(event) => setPromo({ ...promo, title: event.target.value })} /></label></div>
             <div className="col-md-6"><label className="form-label">Subtítulo (opcional)<input className="form-control form-control-sm" placeholder="Subtítulo" value={promo.subtitle || ''} onChange={(event) => setPromo({ ...promo, subtitle: event.target.value })} /></label></div>
             <div className="col-12"><label className="form-label">Descripción (opcional)<textarea className="form-control form-control-sm" rows="2" placeholder="Descripción" value={promo.description || ''} onChange={(event) => setPromo({ ...promo, description: event.target.value })} /></label></div>
-            <div className="col-md-6"><label className="form-label">URL de imagen<input className="form-control form-control-sm" required placeholder="https://... o /uploads/..." value={promo.imageUrl || ''} onChange={(event) => setPromo({ ...promo, imageUrl: event.target.value })} /></label></div>
-            <div className="col-md-6"><label className="form-label">Subir imagen<input className="form-control form-control-sm" type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => upload(event, setPromo)} /></label></div>
+            <div className="col-md-6"><label className="form-label">URL de imagen o video<input className="form-control form-control-sm" required placeholder="https://... o /uploads/..." value={promo.imageUrl || ''} onChange={(event) => setPromo({ ...promo, imageUrl: event.target.value })} /></label></div>
+            <div className="col-md-6"><label className="form-label">Tipo de medio<select className="form-select form-select-sm" value={promo.mediaType || 'IMAGE'} onChange={(event) => setPromo({ ...promo, mediaType: event.target.value })}><option value="IMAGE">Imagen</option><option value="VIDEO">Video</option></select></label></div>
+            <div className="col-md-6"><label className="form-label">Subir imagen o video<input className="form-control form-control-sm" type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" onChange={(event) => upload(event, setPromo)} /></label></div>
             <div className="col-md-6"><label className="form-label">Texto del botón (opcional)<input className="form-control form-control-sm" placeholder="Texto del botón" value={promo.buttonText || ''} onChange={(event) => setPromo({ ...promo, buttonText: event.target.value })} /></label></div>
             <div className="col-md-6"><label className="form-label">Sección de destino<select className="form-select form-select-sm" value={selectedCategoryDestination(promo)} onChange={(event) => setPromo({ ...promo, buttonUrl: event.target.value, targetUrl: event.target.value })}><option value="">Selecciona una sección</option>{categoryDestinations.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label></div>
             <div className="col-md-6"><label className="form-label">URL específica de producto o artículo (opcional)<input className="form-control form-control-sm" placeholder="/joyas/slug o URL externa" value={selectedCategoryDestination(promo) ? '' : destination(promo)} onChange={(event) => setPromo({ ...promo, buttonUrl: event.target.value, targetUrl: event.target.value })} /></label></div>
@@ -416,11 +431,11 @@ export function CampaignAdmin({ type }) {
           <div className="campaign-list card-body">
             {promos.map((item) => (
               <article className="campaign-card campaign-card--promo" key={item.id}>
-                <img src={item.imageUrl} alt="" onError={(event) => {
+                {item.mediaType === 'VIDEO' ? <video src={item.imageUrl} muted controls playsInline /> : <img src={item.imageUrl} alt="" onError={(event) => {
                   event.currentTarget.onerror = null;
                   event.currentTarget.src = '/placeholder-jewel.svg';
-                }} />
-                <div className="campaign-card__copy"><strong>{item.title || item.subtitle || 'Promoción solo imagen'}</strong><p>{item.description || 'Sin descripción'}</p><small>ID {item.id} · {item.active ? 'Publicada' : 'Pausada'}</small></div>
+                }} />}
+                <div className="campaign-card__copy"><strong>{item.title || item.subtitle || 'Promoción sin título'}</strong><p>{item.description || 'Sin descripción'}</p><small>ID {item.id} · {item.active ? 'Publicada' : 'Pausada'}</small></div>
                 <div className="form-check form-switch">
                   <input className="form-check-input" id={`promo-enabled-${item.id}`} type="checkbox" checked={item.active} onChange={() => togglePromo(item)} />
                   <label className="form-check-label" htmlFor={`promo-enabled-${item.id}`}>{item.active ? 'Activa' : 'Inactiva'}</label>

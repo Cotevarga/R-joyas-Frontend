@@ -45,7 +45,7 @@ La interfaz pública incluye Inicio, Catálogo, Descuentos, Blog, Quiénes Somos
 | RF-14 | El checkout ofrecerá retiro, despacho pagado o envío por pagar cuando la configuración y cobertura lo permitan. |
 | RF-15 | El backend recalculará los precios desde catálogo y validará stock con bloqueo transaccional antes de aceptar la orden. |
 | RF-16 | El sistema creará una sesión Flow firmada con HMAC-SHA256 cuando existan credenciales; en sandbox podrá usar el flujo de demostración. |
-| RF-17 | El sistema confirmará el estado de pago consultando Flow y descontará stock transaccionalmente solo al confirmar pago aprobado. |
+| RF-17 | El sistema verificará pagos aprobados con el proveedor correspondiente y descontará stock transaccionalmente solo después de confirmar el pago. |
 | RF-18 | El cliente podrá consultar el comprobante por código de venta; el documento mostrará artículos, cantidades, descuentos, despacho e IVA cuando aplique. |
 | RF-19 | El administrador podrá cancelar órdenes pendientes de pago. |
 | RF-20 | El administrador podrá emitir notas de crédito parciales o totales para ventas pagadas; el stock devuelto se repondrá y la venta quedará marcada como devuelta cuando todas las líneas se restituyan. |
@@ -55,9 +55,10 @@ La interfaz pública incluye Inicio, Catálogo, Descuentos, Blog, Quiénes Somos
 | RF-24 | El visitante podrá enviar una consulta o reclamo; el administrador podrá revisar y cambiar su estado. |
 | RF-25 | El administrador podrá filtrar información por fecha, descargar reportes Excel de ventas, clientes, catálogo y mensajes, e imprimir reportes. |
 | RF-26 | El administrador podrá crear, editar, activar, desactivar, reordenar y eliminar slides del carrusel y múltiples ventanas promocionales. |
-| RF-27 | Las campañas requerirán una imagen; título, subtítulo, descripción y texto de botón serán opcionales. Si el título y el subtítulo están vacíos, la imagen se mostrará sin texto superpuesto ni degradado. |
+| RF-27 | Las campañas requerirán una imagen o video (`mediaType` IMAGE o VIDEO); título, subtítulo, descripción y texto de botón serán opcionales. Los videos MP4/WebM se reproducirán silenciados, en bucle y en línea. Si el título y el subtítulo están vacíos, el medio se mostrará sin texto superpuesto ni degradado. |
 | RF-28 | El administrador podrá asignar a una campaña el catálogo completo o una categoría (`Aros`, `Pulsera`, `Collar`, `Dijes`), o indicar una URL personalizada. Si existe destino, la imagen completa será clickeable; el botón solo se mostrará cuando tenga texto. |
 | RF-29 | Cada ventana promocional podrá activarse o pausarse por separado; la tienda mostrará las activas y recordará por sesión el cierre de cada ventana según su ID. |
+| RF-30 | Al iniciar, el sistema importará el catálogo base si no hay productos y agregará por SKU los productos del maestro que falten, sin sobrescribir los existentes. Para los nuevos registros usará costo y peso promedio de `Joyas.xlsx`, su precio de venta y las unidades marcadas como disponibles. |
 
 ## 4. Requisitos no funcionales
 
@@ -80,7 +81,7 @@ La interfaz pública incluye Inicio, Catálogo, Descuentos, Blog, Quiénes Somos
 2. El retiro tiene costo de despacho cero. El envío pagado usa la tarifa de comuna solo cuando la cobertura está habilitada. El envío por pagar tiene costo cero cobrado por la tienda y exige cobertura.
 3. La tarifa y la cobertura provienen de configuración administrable; el navegador no puede imponer un importe confiable.
 4. El precio y descuento se recalculan en el backend. Las solicitudes con cantidad inferior a uno, producto inexistente o stock insuficiente se rechazan.
-5. El stock se descuenta una sola vez cuando Flow confirma un pago aprobado; las órdenes pendientes no reservan ni descuentan stock.
+5. Cada orden pendiente reserva sus unidades durante 15 minutos sin descontar el stock físico. Al confirmar un pago aprobado, el backend valida la reserva y descuenta el stock una sola vez. Al vencer el plazo, la reserva se libera; un pago tardío se acepta solo si aún hay stock disponible y, si no, queda para revisión manual.
 6. La devolución no puede superar la cantidad comprada menos devoluciones previas. Una nota de crédito repone el stock de las líneas devueltas.
 7. El acceso a costos, márgenes y funciones de administración requiere rol `ADMIN`.
 8. La desactivación de un usuario invalida el uso de sus JWT existentes en solicitudes posteriores.
