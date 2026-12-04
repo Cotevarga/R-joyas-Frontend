@@ -15,11 +15,13 @@ Abre la URL publicada de R Joyas de Plata. En desarrollo, el frontend se sirve n
 ### Explorar el catálogo
 1. Abre **Catálogo**.
 2. Escribe nombre, categoría, descripción o SKU en **Buscar joyas...**. Los resultados se actualizan mientras escribes.
-3. Elige una categoría en el selector para acotar la lista. También puedes abrir un enlace con `?q=texto`.
+3. Elige una categoría en el selector para acotar la lista. También puedes abrir enlaces con `?q=texto` o `?categoria=Aros`; las categorías admitidas son `Aros`, `Pulsera`, `Collar` y `Dijes`.
 4. Selecciona una tarjeta para revisar material, peso, stock, medidas, grabado y precio.
 5. Pulsa **Agregar** o configura talla/grabado en el detalle antes de añadir la pieza.
 
 Si una imagen no está disponible, la tienda prueba las rutas locales conocidas y finalmente muestra un placeholder negro y plata.
+
+Los banners y las ventanas promocionales pueden enlazar directamente a una sección del catálogo. Al abrir una URL como `/catalogo?categoria=Pulsera`, el catálogo queda filtrado por esa categoría.
 
 ### Carrito y pago
 1. Abre el icono del bolso para revisar el carrito.
@@ -42,15 +44,23 @@ Inicia sesión con una cuenta cuyo rol sea `ADMIN`. El panel no se muestra a cli
 
 | Sección | Uso |
 |---|---|
-| Dashboard y productos | Crear o editar productos, cargar imágenes, gestionar SKU, categoría, costo, precio, descuento, stock, peso, descripción y estado. El costo y el margen son visibles solo para administradores. |
-| Ventas y boletas | Revisar órdenes, abrir comprobantes, cancelar órdenes pendientes y preparar devoluciones de ventas pagadas. |
-| Usuarios | Crear cuentas, editar datos y rol, activar/desactivar o eliminar. No es posible desactivar ni eliminar la cuenta administradora con la que se está operando. |
-| Blog | Mantener título, tema, resumen, contenido, imagen y estado publicado. Los artículos no publicados no aparecen en la parte pública. |
-| Quiénes Somos | Editar títulos y párrafos de historia, calidad de Plata 925 y compromiso del equipo. Los cambios se guardan en la base de datos. |
-| Envíos e impuestos | Activar/desactivar cobro de envío, IVA y envío por pagar; filtrar comunas por región o texto, fijar tarifa y habilitar cobertura. |
-| Configuración Flow | Elegir sandbox o producción y configurar credenciales. Las claves se guardan cifradas y no se vuelven a mostrar. |
-| Reportes | Seleccionar fechas o un período predefinido, exportar el libro consolidado `.xlsx` e imprimir secciones individuales o el conjunto. |
+| Dashboard e inventario | Crear o editar productos, cargar imágenes, gestionar SKU, categoría, costo, precio, descuento, stock, peso, descripción y estado. El costo y el margen son visibles solo para administradores. |
+| Ventas, boletas y notas de crédito | Revisar órdenes y comprobantes, cancelar órdenes pendientes y emitir devoluciones parciales o totales de ventas pagadas. |
+| Clientes y usuarios | Consultar clientes y administrar cuentas, datos y roles. No es posible desactivar ni eliminar la cuenta administradora con la que se está operando. |
+| Banners y ventanas flotantes | Administrar el carrusel de inicio y múltiples ventanas promocionales. Las imágenes son obligatorias; los textos son opcionales. |
+| Blog y Quiénes Somos | Mantener artículos publicados y editar títulos y párrafos de historia, calidad de Plata 925 y compromiso del equipo. |
 | Mensajes y reclamos | Revisar mensajes y cambiar su estado a NUEVO, EN_REVISION o RESUELTO. |
+| Envíos e impuestos | Activar/desactivar cobro de envío, IVA y envío por pagar; filtrar comunas por región o texto, fijar tarifa y habilitar cobertura. |
+| Medios de pago | Habilitar o deshabilitar los medios disponibles y configurar los datos requeridos por cada proveedor. Las claves se guardan protegidas y no se vuelven a mostrar. |
+| Reportes | Seleccionar fechas o un período predefinido, exportar el libro consolidado `.xlsx` e imprimir secciones individuales o el conjunto. |
+
+### Administrar banners y ventanas promocionales
+1. En el panel, abre **Banners y Ventanas Flotantes** y elige la pestaña **Carrusel de banners** o **Ventanas flotantes**.
+2. Crea una campaña o selecciona **Editar** en una existente. Sube una imagen o indica su URL; la imagen es el único contenido obligatorio.
+3. El título, subtítulo, descripción y texto del botón son opcionales. Si título y subtítulo están vacíos, la tienda muestra la imagen sin caja de texto ni degradado.
+4. En **Sección de destino**, selecciona el catálogo completo o una categoría: Aros, Pulseras, Collares o Dijes. Para un producto o artículo específico, usa **URL específica de producto o artículo**, por ejemplo `/joyas/slug`.
+5. Si la campaña tiene destino, al hacer clic en la imagen se abre ese enlace. El botón solo aparece cuando tiene texto y un destino configurado.
+6. Activa **Activa / Publicada** para mostrar la campaña. Las ventanas flotantes se administran individualmente y al cerrar una ventana no vuelve a mostrarse durante esa sesión del navegador.
 
 ### Emitir una nota de crédito
 1. Abre una venta pagada y selecciona **Devolver**.

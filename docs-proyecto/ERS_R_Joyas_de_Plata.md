@@ -6,14 +6,14 @@
 Este documento especifica los requisitos verificables de la tienda R Joyas de Plata para clientes, visitantes y administradores.
 
 ### 1.2 Alcance
-La solución permite descubrir joyas de Plata 925, mantener un carrito local, iniciar pagos con Flow, administrar catálogo, pedidos, logística, usuarios y contenido editorial. La aplicación se compone de un frontend React y una API Spring Boot respaldada por una base relacional.
+La solución permite descubrir joyas de Plata 925, mantener un carrito local, iniciar pagos con Flow, administrar catálogo, campañas promocionales, pedidos, logística, usuarios y contenido editorial. La aplicación se compone de un frontend React y una API Spring Boot respaldada por una base relacional.
 
 ### 1.3 Actores
 | Actor | Descripción |
 |---|---|
 | Invitado | Navega el catálogo, consulta contenido editorial y envía mensajes. |
 | Cliente | Se registra o inicia sesión, gestiona su carrito y compra con Flow. |
-| Administrador | Administra catálogo, usuarios, pedidos, notas de crédito, tarifas, impuestos, pagos y contenido. |
+| Administrador | Administra catálogo, campañas, usuarios, pedidos, notas de crédito, tarifas, impuestos, pagos y contenido. |
 
 ### 1.4 Definiciones
 - SKU: identificador de inventario del producto.
@@ -31,7 +31,7 @@ La interfaz pública incluye Inicio, Catálogo, Descuentos, Blog, Quiénes Somos
 |---|---|
 | RF-01 | El sistema presentará el catálogo público con nombre, SKU, categoría, precio, descuento, stock e imagen, sin costo ni margen. |
 | RF-02 | El visitante podrá filtrar el catálogo por texto y categoría; la búsqueda incluirá nombre, categoría, descripción y SKU. |
-| RF-03 | El sistema mantendrá compatibilidad con enlaces al catálogo que incluyan `?q=...`. |
+| RF-03 | El sistema mantendrá compatibilidad con enlaces al catálogo que incluyan `?q=...` y filtrará la categoría indicada en `?categoria=...`. |
 | RF-04 | El visitante podrá abrir el detalle de una joya y ver material, peso, medidas, stock e información de grabado cuando corresponda. |
 | RF-05 | El sistema probará la URL de imagen del producto y las extensiones locales conocidas antes de mostrar el placeholder. |
 | RF-06 | El cliente podrá registrarse con correo, contraseña, RUT y teléfono; el backend almacenará la contraseña con BCrypt. |
@@ -54,6 +54,10 @@ La interfaz pública incluye Inicio, Catálogo, Descuentos, Blog, Quiénes Somos
 | RF-23 | El visitante podrá leer el Blog y Quiénes Somos desde contenido persistido; el administrador podrá mantener ambos contenidos desde el panel. |
 | RF-24 | El visitante podrá enviar una consulta o reclamo; el administrador podrá revisar y cambiar su estado. |
 | RF-25 | El administrador podrá filtrar información por fecha, descargar reportes Excel de ventas, clientes, catálogo y mensajes, e imprimir reportes. |
+| RF-26 | El administrador podrá crear, editar, activar, desactivar, reordenar y eliminar slides del carrusel y múltiples ventanas promocionales. |
+| RF-27 | Las campañas requerirán una imagen; título, subtítulo, descripción y texto de botón serán opcionales. Si el título y el subtítulo están vacíos, la imagen se mostrará sin texto superpuesto ni degradado. |
+| RF-28 | El administrador podrá asignar a una campaña el catálogo completo o una categoría (`Aros`, `Pulsera`, `Collar`, `Dijes`), o indicar una URL personalizada. Si existe destino, la imagen completa será clickeable; el botón solo se mostrará cuando tenga texto. |
+| RF-29 | Cada ventana promocional podrá activarse o pausarse por separado; la tienda mostrará las activas y recordará por sesión el cierre de cada ventana según su ID. |
 
 ## 4. Requisitos no funcionales
 
@@ -84,7 +88,7 @@ La interfaz pública incluye Inicio, Catálogo, Descuentos, Blog, Quiénes Somos
 
 ## 6. Modelo entidad-relación
 
-El modelo persistente incluye catálogo, cuentas, pedidos, detalle de pedido, logística, pagos, mensajes y contenido editorial.
+El modelo persistente incluye catálogo, campañas (slides y ventanas promocionales), cuentas, pedidos, detalle de pedido, logística, pagos, mensajes y contenido editorial.
 
 <!-- mermaid-checked: every attribute is `<type> <name> [<key>] ["<description>"]` with at most one of PK/FK/UK, no \n in descriptions, no {} in descriptions, every relationship label is double-quoted -->
 ```mermaid
