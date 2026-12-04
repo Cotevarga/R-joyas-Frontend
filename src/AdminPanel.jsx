@@ -1,0 +1,406 @@
+import { useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
+
+const API = import.meta.env.VITE_API_BASE_URL || '/api/v1';
+
+async function adminApi(path, options = {}) {
+  const token = localStorage.getItem('rjoyas_token');
+  const formData = options.body instanceof FormData;
+  const response = await fetch(`${API}${path}`, {
+    ...options,
+    headers: {
+      ...(formData ? {} : { 'Content-Type': 'application/json' }),
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...options.headers
+    },
+    credentials: 'include'
+  });
+  if (!response.ok) {
+    let message = 'No se pudo completar la solicitud.';
+    try {
+      message = (await response.json()).message || message;
+    } catch {
+      // Some responses have no JSON body.
+    }
+    throw new Error(message);
+  }
+  return response.status === 204 ? null : response.json();
+}
+
+function price(value) {
+  return new Intl.NumberFormat('es-CL', { style: 'currency', currency: 'CLP', maximumFractionDigits: 0 }).format(value || 0);
+}
+
+const emptyProduct = {
+  sku: '', title: '', category: 'Aros', costPrice: '', price: '', stock: '',
+  discountPercent: '0', weightGrams: '', status: 'Activo', imageUrl: '', description: ''
+};
+
+function Notice({ error, success }) {
+  return <>
+    {error && <div className="alert alert-danger" role="alert">{error}</div>}
+    {success && <div className="alert alert-success" role="status">{success}</div>}
+  </>;
+}
+
+export function AdminDashboardView() {
+  const [products, setProducts] = useState([]);
+  const [orders, setOrders] = useState([]);
+  const [notes, setNotes] = useState([]);
+  const [form, setForm] = useState(emptyProduct);
+  const [editingId, setEditingId] = useState(null);
+  const [modalOpen, setModalOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  const [category, setCategory] = useState('');
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const load = async () => {
+    const [catalog, sales, creditNotes] = await Promise.all([
+      adminApi('/admin/products'), adminApi('/admin/orders'), adminApi('/admin/credit-notes')
+    ]);
+    setProducts(catalog);
+    setOrders(sales);
+    setNotes(creditNotes);
+  };
+
+  useEffect(() => {
+    load().catch((loadError) => setError(loadError.message));
+  }, []);
+
+  const filtered = useMemo(() => products.filter((product) =>
+    (!category || product.category === category)
+    && (!query || `${product.sku} ${product.title} ${product.category}`.toLowerCase().includes(query.toLowerCase()))
+  ), [products, category, query]);
+  const currentMonth = new Date().toISOString().slice(0, 7);
+  const monthSales = orders.filter((order) => order.status === 'pagada' && String(order.createdAt || '').startsWith(currentMonth));
+  const totalStock = products.reduce((sum, product) => sum + Number(product.stock || 0), 0);
+  const activeProducts = products.filter((product) => product.status === 'Activo' && Number(product.stock) > 0).length;
+
+  const closeForm = () => {
+    setModalOpen(false);
+    setEditingId(null);
+    setForm(emptyProduct);
+  };
+
+  const edit = (product) => {
+    setEditingId(product.id);
+    setForm({
+      sku: product.sku, title: product.title, category: product.category,
+      costPrice: String(product.costPrice ?? ''), price: String(product.price ?? ''),
+      stock: String(product.stock ?? ''), discountPercent: String(product.discountPercent || 0),
+      weightGrams: String(product.weightGrams || ''), status: product.status || 'Activo',
+      imageUrl: product.imageUrl || '', description: product.description || ''
+    });
+    setModalOpen(true);
+  };
+
+  const upload = async (event) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    setError('');
+    try {
+      const body = new FormData();
+      body.append('image', file);
+      const result = await adminApi('/admin/media/images', { method: 'POST', body });
+      setForm((value) => ({ ...value, imageUrl: result.imageUrl }));
+      setNotice('Imagen subida correctamente.');
+    } catch (uploadError) {
+      setError(uploadError.message);
+    } finally {
+      event.target.value = '';
+    }
+  };
+
+  const save = async (event) => {
+    event.preventDefault();
+    setBusy(true);
+    setError('');
+    try {
+      const body = {
+        ...form, costPrice: Number(form.costPrice), price: Number(form.price),
+        stock: Number(form.stock), discountPercent: Number(form.discountPercent),
+        weightGrams: form.weightGrams ? Number(form.weightGrams) : null
+      };
+      await adminApi(editingId ? `/admin/products/${editingId}` : '/admin/products', {
+        method: editingId ? 'PUT' : 'POST',
+        body: JSON.stringify(body)
+      });
+      closeForm();
+      setNotice('Producto guardado.');
+      await load();
+    } catch (saveError) {
+      setError(saveError.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const remove = async (product) => {
+    if (!window.confirm(`¿Eliminar ${product.title}?`)) return;
+    setError('');
+    try {
+      await adminApi(`/admin/products/${product.id}`, { method: 'DELETE' });
+      setProducts((current) => current.filter((item) => item.id !== product.id));
+      setNotice('Producto eliminado.');
+    } catch (deleteError) {
+      setError(deleteError.message);
+    }
+  };
+
+  return (
+    <main className="admin-page container-fluid">
+      <div className="admin-page-heading">
+        <div><span className="text-secondary small">INVENTARIO</span><h1>Dashboard e Inventario</h1></div>
+        <button className="btn btn-primary" type="button" onClick={() => { setForm(emptyProduct); setEditingId(null); setModalOpen(true); }}>
+          <i className="bi bi-plus-lg me-2" />Nueva joya
+        </button>
+      </div>
+      <Notice error={error} success={notice} />
+      <section className="row g-3 mb-4" aria-label="Indicadores">
+        <div className="col-6 col-xl-3"><article className="card admin-kpi h-100"><div className="card-body"><span>Productos activos</span><strong>{activeProducts}</strong><i className="bi bi-gem" /></div></article></div>
+        <div className="col-6 col-xl-3"><article className="card admin-kpi h-100"><div className="card-body"><span>Stock total</span><strong>{totalStock}</strong><i className="bi bi-box-seam" /></div></article></div>
+        <div className="col-6 col-xl-3"><article className="card admin-kpi h-100"><div className="card-body"><span>Ventas del mes</span><strong>{monthSales.length}</strong><i className="bi bi-receipt" /></div></article></div>
+        <div className="col-6 col-xl-3"><article className="card admin-kpi h-100"><div className="card-body"><span>Notas de crédito</span><strong>{notes.length}</strong><i className="bi bi-arrow-counterclockwise" /></div></article></div>
+      </section>
+      <section className="card admin-card">
+        <div className="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+          <div><h2 className="h5 mb-1">Catálogo e inventario</h2><small className="text-secondary">{filtered.length} productos encontrados</small></div>
+          <div className="d-flex flex-wrap gap-2">
+            <input className="form-control form-control-sm admin-search" aria-label="Buscar producto" placeholder="Buscar por SKU o nombre" value={query} onChange={(event) => setQuery(event.target.value)} />
+            <select className="form-select form-select-sm admin-category" aria-label="Filtrar categoría" value={category} onChange={(event) => setCategory(event.target.value)}>
+              <option value="">Todas las categorías</option>{[...new Set(products.map((product) => product.category))].map((item) => <option key={item}>{item}</option>)}
+            </select>
+          </div>
+        </div>
+        <div className="table-responsive">
+          <table className="table table-sm table-hover align-middle mb-0">
+            <thead><tr><th>Foto</th><th>SKU</th><th>Joya</th><th>Categoría</th><th>Stock</th><th>Costo</th><th>Precio</th><th>Estado</th><th>Acciones</th></tr></thead>
+            <tbody>{filtered.map((product) => <tr key={product.id}>
+              <td><img className="admin-product-thumb" src={product.imageUrl || `/uploads/fotos/${encodeURIComponent(product.sku)}.jpg`} alt="" /></td>
+              <td className="text-secondary">{product.sku}</td><td className="fw-semibold">{product.title}</td><td>{product.category}</td>
+              <td>{product.stock}</td><td>{price(product.costPrice)}</td><td>{price(product.price)}</td>
+              <td><span className={`badge ${product.status === 'Activo' ? 'text-bg-success' : 'text-bg-secondary'}`}>{product.status}</span></td>
+              <td className="text-nowrap"><button className="btn btn-sm btn-outline-secondary me-1" type="button" onClick={() => edit(product)}>Editar</button><button className="btn btn-sm btn-outline-danger" type="button" onClick={() => remove(product)}>Eliminar</button></td>
+            </tr>)}</tbody>
+          </table>
+        </div>
+      </section>
+      {modalOpen && <div className="admin-modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) closeForm(); }}>
+        <section className="admin-product-modal card" role="dialog" aria-modal="true" aria-labelledby="product-modal-title">
+          <div className="card-header d-flex justify-content-between align-items-center"><h2 className="h5 mb-0" id="product-modal-title">{editingId ? 'Editar joya' : 'Nueva joya'}</h2><button className="btn-close" aria-label="Cerrar formulario" type="button" onClick={closeForm} /></div>
+          <form onSubmit={save}><div className="card-body row g-3">
+            <div className="col-md-4"><label className="form-label">SKU</label><input className="form-control" required value={form.sku} onChange={(event) => setForm({ ...form, sku: event.target.value })} /></div>
+            <div className="col-md-8"><label className="form-label">Nombre de la joya</label><input className="form-control" required value={form.title} onChange={(event) => setForm({ ...form, title: event.target.value })} /></div>
+            <div className="col-md-4"><label className="form-label">Categoría</label><select className="form-select" value={form.category} onChange={(event) => setForm({ ...form, category: event.target.value })}>{['Aros', 'Collar', 'Dijes', 'Pulsera'].map((item) => <option key={item}>{item}</option>)}</select></div>
+            <div className="col-md-4"><label className="form-label">Costo CLP</label><input className="form-control" type="number" min="0" required value={form.costPrice} onChange={(event) => setForm({ ...form, costPrice: event.target.value })} /></div>
+            <div className="col-md-4"><label className="form-label">Precio CLP</label><input className="form-control" type="number" min="0" required value={form.price} onChange={(event) => setForm({ ...form, price: event.target.value })} /></div>
+            <div className="col-md-3"><label className="form-label">Descuento %</label><input className="form-control" type="number" min="0" max="100" value={form.discountPercent} onChange={(event) => setForm({ ...form, discountPercent: event.target.value })} /></div>
+            <div className="col-md-3"><label className="form-label">Stock</label><input className="form-control" type="number" min="0" required value={form.stock} onChange={(event) => setForm({ ...form, stock: event.target.value })} /></div>
+            <div className="col-md-3"><label className="form-label">Peso (g)</label><input className="form-control" type="number" min="0" step="0.01" value={form.weightGrams} onChange={(event) => setForm({ ...form, weightGrams: event.target.value })} /></div>
+            <div className="col-md-3"><label className="form-label">Estado</label><select className="form-select" value={form.status} onChange={(event) => setForm({ ...form, status: event.target.value })}><option>Activo</option><option>Agotado</option><option>Inactivo</option></select></div>
+            <div className="col-md-6"><label className="form-label">Imagen URL</label><input className="form-control" value={form.imageUrl} onChange={(event) => setForm({ ...form, imageUrl: event.target.value })} /></div>
+            <div className="col-md-6"><label className="form-label">Subir fotografía</label><input className="form-control" type="file" accept="image/jpeg,image/png,image/webp" onChange={upload} /></div>
+            <div className="col-12"><label className="form-label">Descripción</label><textarea className="form-control" rows="3" value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} /></div>
+          </div><div className="card-footer d-flex justify-content-end gap-2"><button className="btn btn-outline-secondary" type="button" onClick={closeForm}>Cancelar</button><button className="btn btn-primary" disabled={busy}>{busy ? 'Guardando…' : 'Guardar joya'}</button></div></form>
+        </section>
+      </div>}
+    </main>
+  );
+}
+
+export function AdminSalesView() {
+  const [orders, setOrders] = useState([]);
+  const [notes, setNotes] = useState([]);
+  const [status, setStatus] = useState('');
+  const [dates, setDates] = useState({ from: '', to: '' });
+  const [invoice, setInvoice] = useState(null);
+  const [selectedOrder, setSelectedOrder] = useState(null);
+  const [returns, setReturns] = useState({});
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+
+  const load = async () => {
+    const [sales, creditNotes] = await Promise.all([adminApi('/admin/orders'), adminApi('/admin/credit-notes')]);
+    setOrders(sales);
+    setNotes(creditNotes);
+  };
+  useEffect(() => { load().catch((loadError) => setError(loadError.message)); }, []);
+
+  const filtered = orders.filter((order) => {
+    const date = String(order.createdAt || '').slice(0, 10);
+    return (!status || order.status === status) && (!dates.from || date >= dates.from) && (!dates.to || date <= dates.to);
+  });
+  const cancel = async (order) => {
+    try {
+      await adminApi(`/admin/orders/${encodeURIComponent(order.saleCode)}/cancel`, { method: 'PATCH' });
+      await load();
+    } catch (requestError) { setError(requestError.message); }
+  };
+  const confirmManual = async (order) => {
+    try {
+      await adminApi(`/admin/orders/${encodeURIComponent(order.saleCode)}/confirm-manual-payment`, { method: 'PATCH' });
+      setNotice(`Pago manual de ${order.saleCode} confirmado.`);
+      await load();
+    } catch (requestError) { setError(requestError.message); }
+  };
+  const openReturn = async (order) => {
+    try {
+      setInvoice(await adminApi(`/orders/${encodeURIComponent(order.saleCode)}/invoice`));
+      setSelectedOrder(order);
+      setReturns({});
+    } catch (requestError) { setError(requestError.message); }
+  };
+  const issueCreditNote = async (event) => {
+    event.preventDefault();
+    if (!invoice || !selectedOrder) return;
+    const items = invoice.items.filter((item) => Number(returns[item.id]) > 0)
+      .map((item) => ({ orderItemId: item.id, quantity: Number(returns[item.id]) }));
+    try {
+      const note = await adminApi(`/admin/orders/${encodeURIComponent(selectedOrder.saleCode)}/credit-notes`, {
+        method: 'POST',
+        body: JSON.stringify({ reason: event.currentTarget.reason.value, items })
+      });
+      setNotice(`Nota de crédito ${note.code} creada.`);
+      setSelectedOrder(null);
+      setInvoice(null);
+      await load();
+    } catch (requestError) { setError(requestError.message); }
+  };
+
+  return (
+    <main className="admin-page container-fluid">
+      <div className="admin-page-heading"><div><span className="text-secondary small">OPERACIÓN</span><h1>Ventas, Boletas y Notas de Crédito</h1></div></div>
+      <Notice error={error} success={notice} />
+      <section className="card admin-card mb-4">
+        <div className="card-header d-flex flex-wrap gap-2 align-items-end">
+          <label className="admin-filter">Estado<select className="form-select form-select-sm" value={status} onChange={(event) => setStatus(event.target.value)}><option value="">Todos</option><option value="pagada">Pagada</option><option value="pendiente_pago">Pendiente</option><option value="CANCELADA">Cancelada</option></select></label>
+          <label className="admin-filter">Desde<input className="form-control form-control-sm" type="date" value={dates.from} onChange={(event) => setDates({ ...dates, from: event.target.value })} /></label>
+          <label className="admin-filter">Hasta<input className="form-control form-control-sm" type="date" value={dates.to} onChange={(event) => setDates({ ...dates, to: event.target.value })} /></label>
+          <button className="btn btn-sm btn-outline-primary ms-auto" type="button" onClick={() => window.print()}><i className="bi bi-printer me-1" />Imprimir</button>
+        </div>
+        <div className="table-responsive"><table className="table table-sm table-hover align-middle mb-0">
+          <thead><tr><th>Venta</th><th>Cliente</th><th>Medio de pago</th><th>Estado</th><th>Fecha</th><th>Total</th><th>Acciones</th></tr></thead>
+          <tbody>{filtered.map((order) => <tr key={order.saleCode}>
+            <td className="fw-semibold">{order.saleCode}</td><td>{order.buyerName}<small className="d-block text-secondary">{order.buyerEmail}</small></td>
+            <td>{order.paymentMethod || 'FLOW'}</td><td><span className={`badge ${order.status === 'pagada' ? 'text-bg-success' : order.status === 'pendiente_pago' ? 'text-bg-warning' : 'text-bg-secondary'}`}>{order.status}</span></td>
+            <td>{String(order.createdAt || '').slice(0, 10)}</td><td>{price(order.totalAmount)}</td>
+            <td className="text-nowrap"><Link className="btn btn-sm btn-outline-secondary me-1" to={`/comprobante/${encodeURIComponent(order.saleCode)}`}>Boleta</Link>
+              {order.status === 'pagada' && <button className="btn btn-sm btn-outline-primary me-1" type="button" onClick={() => openReturn(order)}>Nota de crédito</button>}
+              {order.status === 'pendiente_pago' && ['BANK_TRANSFER', 'WHATSAPP'].includes(order.paymentMethod) && <button className="btn btn-sm btn-success me-1" type="button" onClick={() => confirmManual(order)}>Confirmar pago</button>}
+              {order.status === 'pendiente_pago' && <button className="btn btn-sm btn-outline-danger" type="button" onClick={() => cancel(order)}>Cancelar</button>}
+            </td>
+          </tr>)}</tbody>
+        </table></div>
+      </section>
+      <section className="card admin-card"><div className="card-header"><h2 className="h5 mb-0">Notas de crédito</h2></div><div className="table-responsive"><table className="table table-sm table-hover align-middle mb-0"><thead><tr><th>Código</th><th>Venta</th><th>Motivo</th><th>Fecha</th><th>Total</th><th>Documento</th></tr></thead><tbody>{notes.map((note) => <tr key={note.code}><td>{note.code}</td><td>{note.saleCode}</td><td>{note.reason}</td><td>{String(note.createdAt || '').slice(0, 10)}</td><td>{price(note.amount)}</td><td><Link to={`/admin/notas-credito/${encodeURIComponent(note.code)}`}>Ver documento</Link></td></tr>)}</tbody></table></div></section>
+      {invoice && selectedOrder && <div className="admin-modal-backdrop" role="presentation"><section className="admin-product-modal card" role="dialog" aria-modal="true" aria-labelledby="credit-note-title">
+        <div className="card-header"><h2 className="h5 mb-0" id="credit-note-title">Emitir nota de crédito</h2></div>
+        <form onSubmit={issueCreditNote}><div className="card-body"><p>Venta {selectedOrder.saleCode}</p><label className="form-label">Motivo<textarea className="form-control mb-3" name="reason" required rows="2" /></label>
+          {invoice.items.map((item) => <label className="form-label d-flex justify-content-between gap-3" key={item.id}>{item.title} (compradas: {item.quantity})<input className="form-control form-control-sm return-quantity" aria-label={`Cantidad a devolver de ${item.title}`} type="number" min="0" max={item.quantity} value={returns[item.id] || ''} onChange={(event) => setReturns({ ...returns, [item.id]: event.target.value })} /></label>)}
+        </div><div className="card-footer d-flex justify-content-end gap-2"><button className="btn btn-outline-secondary" type="button" onClick={() => { setInvoice(null); setSelectedOrder(null); }}>Cerrar</button><button className="btn btn-primary">Emitir nota y reponer stock</button></div></form>
+      </section></div>}
+    </main>
+  );
+}
+
+const paymentDefaults = {
+  apiKey: '', secretKey: '', environment: 'SANDBOX', businessEmail: '',
+  flowEnabled: true, webpayEnabled: true, transbankCommerceCode: '', transbankApiKey: '',
+  bankTransferEnabled: false, bankName: '', bankAccountType: '', bankAccountNumber: '',
+  bankAccountRut: '', bankAccountHolder: '', receiptEmail: '', bankTransferInstructions: '',
+  whatsappEnabled: false, whatsappNumber: '', whatsappMessage: 'Hola, quiero coordinar el pago de mi pedido.',
+  mercadoPagoEnabled: false, mercadoPagoPublicKey: '', mercadoPagoAccessToken: '',
+  clearApiKey: false, clearSecretKey: false, clearTransbankApiKey: false, clearMercadoPagoAccessToken: false
+};
+
+export function PaymentMethodsAdminView() {
+  const [form, setForm] = useState(paymentDefaults);
+  const [status, setStatus] = useState({});
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    adminApi('/admin/payment-settings').then((saved) => {
+      setStatus(saved);
+      setForm((current) => ({ ...current, ...saved }));
+    }).catch((loadError) => setError(loadError.message));
+  }, []);
+
+  const save = async (event) => {
+    event.preventDefault();
+    setBusy(true);
+    setError('');
+    setNotice('');
+    try {
+      const saved = await adminApi('/admin/payment-settings', { method: 'PUT', body: JSON.stringify(form) });
+      setStatus(saved);
+      setForm((current) => ({ ...current, ...saved, apiKey: '', secretKey: '', transbankApiKey: '', mercadoPagoAccessToken: '' }));
+      setNotice('Medios de pago y disponibilidad actualizados.');
+    } catch (saveError) {
+      setError(saveError.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const switchField = (field, label, description) => (
+    <div className="d-flex justify-content-between align-items-center mb-3">
+      <div><strong>{label}</strong><small className="d-block text-secondary">{description}</small></div>
+      <div className="form-check form-switch"><input className="form-check-input" role="switch" type="checkbox" checked={Boolean(form[field])} onChange={(event) => setForm({ ...form, [field]: event.target.checked })} /></div>
+    </div>
+  );
+  const inputField = (field, label, props = {}) => (
+    <div className="col-md-6"><label className="form-label">{label}</label><input className="form-control" value={form[field] || ''} onChange={(event) => setForm({ ...form, [field]: event.target.value })} {...props} /></div>
+  );
+
+  return (
+    <main className="admin-page container-fluid">
+      <div className="admin-page-heading"><div><span className="text-secondary small">CONFIGURACIÓN</span><h1>Medios de Pago</h1></div></div>
+      <Notice error={error} success={notice} />
+      <form onSubmit={save}>
+        <div className="row g-3">
+          <div className="col-12"><section className="card admin-card h-100"><div className="card-body">
+            {switchField('flowEnabled', 'Flow.cl', 'Pagos en línea con tarjetas; las claves se guardan cifradas.')}
+            <div className="row g-3">
+              <div className="col-md-4"><label className="form-label">Entorno</label><select className="form-select" value={form.environment} onChange={(event) => setForm({ ...form, environment: event.target.value })}><option value="SANDBOX">Sandbox</option><option value="PRODUCTION">Producción</option></select></div>
+              {inputField('apiKey', 'Flow API Key', { type: 'password', autoComplete: 'new-password', placeholder: status.apiKeyConfigured ? 'Configurada; dejar vacío para conservar' : 'API Key' })}
+              {inputField('secretKey', 'Flow Secret Key', { type: 'password', autoComplete: 'new-password', placeholder: status.secretKeyConfigured ? 'Configurada; dejar vacío para conservar' : 'Secret Key' })}
+              {inputField('businessEmail', 'Correo del comercio', { type: 'email' })}
+            </div>
+          </div></section></div>
+          <div className="col-lg-6"><section className="card admin-card h-100"><div className="card-body">
+            {switchField('webpayEnabled', 'Webpay Plus / Transbank', 'Se mostrará en checkout solo con credenciales válidas.')}
+            <div className="row g-3">
+              {inputField('transbankCommerceCode', 'Código de comercio', { placeholder: status.transbankConfigured ? `Configurado (${status.transbankCommerceCode})` : 'Código de comercio' })}
+              {inputField('transbankApiKey', 'API Key secreta', { type: 'password', autoComplete: 'new-password', placeholder: status.transbankConfigured ? 'Configurada; dejar vacío para conservar' : 'API Key' })}
+            </div>
+          </div></section></div>
+          <div className="col-lg-6"><section className="card admin-card h-100"><div className="card-body">
+            {switchField('bankTransferEnabled', 'Transferencia bancaria directa', 'Los pedidos quedan pendientes hasta que se confirme el pago.')}
+            <div className="row g-3">
+              {inputField('bankName', 'Banco')}
+              <div className="col-md-6"><label className="form-label">Tipo de cuenta</label><select className="form-select" value={form.bankAccountType} onChange={(event) => setForm({ ...form, bankAccountType: event.target.value })}><option value="">Seleccionar</option>{['Cuenta Corriente', 'Cuenta Vista', 'Cuenta RUT', 'Cuenta de Ahorro'].map((item) => <option key={item}>{item}</option>)}</select></div>
+              {inputField('bankAccountNumber', 'Número de cuenta')}
+              {inputField('bankAccountRut', 'RUT titular')}
+              {inputField('bankAccountHolder', 'Titular')}
+              {inputField('receiptEmail', 'Correo de comprobante', { type: 'email' })}
+              <div className="col-12"><label className="form-label">Instrucciones adicionales</label><textarea className="form-control" rows="2" value={form.bankTransferInstructions || ''} onChange={(event) => setForm({ ...form, bankTransferInstructions: event.target.value })} /></div>
+            </div>
+          </div></section></div>
+          <div className="col-lg-6"><section className="card admin-card h-100"><div className="card-body">
+            {switchField('whatsappEnabled', 'Pago por WhatsApp', 'El cliente coordina el pago con el equipo de ventas.')}
+            <div className="row g-3">{inputField('whatsappNumber', 'Número internacional', { placeholder: '56912345678' })}<div className="col-12"><label className="form-label">Mensaje inicial</label><textarea className="form-control" rows="3" value={form.whatsappMessage || ''} onChange={(event) => setForm({ ...form, whatsappMessage: event.target.value })} /></div></div>
+          </div></section></div>
+          <div className="col-lg-6"><section className="card admin-card h-100"><div className="card-body">
+            {switchField('mercadoPagoEnabled', 'Mercado Pago', 'Requiere Access Token y MERCADOPAGO_WEBHOOK_SECRET configurado en el servidor.')}
+            <div className="row g-3">{inputField('mercadoPagoPublicKey', 'Public Key')}{inputField('mercadoPagoAccessToken', 'Access Token', { type: 'password', autoComplete: 'new-password', placeholder: status.mercadoPagoConfigured ? 'Configurado; dejar vacío para conservar' : 'Access Token' })}</div>
+          </div></section></div>
+        </div>
+        <div className="d-flex justify-content-end mt-3"><button className="btn btn-primary px-4" disabled={busy}>{busy ? 'Guardando…' : 'Guardar configuración'}</button></div>
+      </form>
+    </main>
+  );
+}

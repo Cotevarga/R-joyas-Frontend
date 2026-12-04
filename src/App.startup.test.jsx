@@ -24,7 +24,7 @@ describe('application startup', () => {
 
     render(<StrictMode><ErrorBoundary><App /></ErrorBoundary></StrictMode>);
     expect(await screen.findByRole('heading', { name: 'El mejor regalo' })).toBeTruthy();
-    expect(screen.queryByRole('search')).toBeNull();
-    expect(screen.queryByRole('textbox', { name: 'Buscar en el catálogo' })).toBeNull();
+    expect(screen.getByRole('search')).toBeTruthy();
+    expect(screen.getByRole('textbox', { name: 'Buscar en la tienda' })).toBeTruthy();
   });
 });

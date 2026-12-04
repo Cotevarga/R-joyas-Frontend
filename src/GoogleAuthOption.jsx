@@ -17,7 +17,7 @@ export default function GoogleAuthOption({ onCredential }) {
             if (response.credential) onCredential(response.credential);
             else setMessage('Google no entregó un token de acceso.');
           }}
-          onError={() => setMessage('No se pudo completar el acceso con Google.')}
+          onError={() => setMessage('No se pudo completar el acceso con Google. Verifica que este dominio esté autorizado en Google Cloud y que VITE_GOOGLE_CLIENT_ID corresponda al backend.')}
           text="continue_with"
           shape="rectangular"
           width="100%"

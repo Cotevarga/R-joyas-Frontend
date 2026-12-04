@@ -1,16 +1,18 @@
 // Runtime validation coverage for: RUT validation, cart totals, and catalog rendering.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { BrowserRouter, MemoryRouter } from 'react-router-dom';
-import { CartPage, CartProvider, Catalog } from '../App.jsx';
+import { BrowserRouter, MemoryRouter, Route, Routes } from 'react-router-dom';
+import { CartPage, CartProvider, Catalog, Checkout, ReceiptPage } from '../App.jsx';
 import BrandLogo from '../BrandLogo.jsx';
 import GoogleAuthOption from '../GoogleAuthOption.jsx';
 import { calculateCartTotal, cartItemKey, effectiveProductPrice, isValidChileanRut, resolveProductImage } from './store.js';
 import { AboutPage, BlogPage } from '../Editorial.jsx';
+import { HeroCarousel, PromoModal } from '../StorefrontCampaigns.jsx';
 
 afterEach(() => {
   cleanup();
   localStorage.clear();
+  sessionStorage.clear();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
@@ -100,18 +102,111 @@ describe('carrito visible', () => {
     localStorage.setItem('rjoyas_cart', JSON.stringify([{
       id: 1, sku: 'A001', title: 'Argolla clásica', price: 1000, stock: 5, quantity: 1, imageUrl: ''
     }]));
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
-      ok: true,
-      status: 200,
-      json: async () => ({ vatEnabled: false, vatRatePercent: 19, rates: [] })
-    }));
-
     render(<MemoryRouter><CartProvider><CartPage /></CartProvider></MemoryRouter>);
     expect(await screen.findByText('SKU A001')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Ir a pagar' })).toBeTruthy();
+    expect(screen.queryByText(/IVA|Neto/)).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Aumentar cantidad de Argolla clásica' }));
     expect(screen.getByText('$2.000')).toBeTruthy();
     expect(screen.getByText('2', { selector: '.cart-item__quantity span' })).toBeTruthy();
+  });
+});
+
+describe('desglose de IVA visible solo en la boleta', () => {
+  const cart = [{
+    id: 1, sku: 'A001', title: 'Argolla clásica', price: 4900, stock: 5, quantity: 1, imageUrl: ''
+  }];
+
+  it('oculta neto e IVA en checkout aunque estén habilitados', async () => {
+    localStorage.setItem('rjoyas_cart', JSON.stringify(cart));
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({ vatEnabled: true, vatRatePercent: 19, shippingEnabled: false, rates: [] })
+    }));
+
+    render(<MemoryRouter><CartProvider><Checkout /></CartProvider></MemoryRouter>);
+    expect(await screen.findByText('Productos', { exact: true })).toBeTruthy();
+    expect(screen.queryByText(/Neto:|IVA \(/)).toBeNull();
+    expect(screen.getByText('Total', { exact: true })).toBeTruthy();
+  });
+
+  describe('campañas administrables de inicio', () => {
+    it('avanza entre slides cargados desde la API y conserva un hero visible', async () => {
+      vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: async () => [
+          { id: 1, title: 'Colección plata', subtitle: 'Plata 925', imageUrl: '/uploads/fotos/A001.jpg', buttonText: 'Explorar', targetUrl: '/catalogo' },
+          { id: 2, title: 'Regalos especiales', subtitle: 'Diseño nacional', imageUrl: '/uploads/fotos/A002.jpg', buttonText: 'Ver joyas', targetUrl: '/catalogo' }
+        ]
+      }));
+
+      render(<HeroCarousel />);
+      expect(await screen.findByRole('heading', { name: 'Colección plata' })).toBeTruthy();
+      fireEvent.click(screen.getByRole('button', { name: 'Imagen siguiente' }));
+      expect(screen.getByRole('heading', { name: 'Regalos especiales' })).toBeTruthy();
+    });
+
+    it('recuerda cerrar la promoción durante la sesión actual', async () => {
+      const fetch = vi.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          active: true,
+          title: 'Una oferta especial',
+          description: 'Descubre la colección.',
+          imageUrl: '/uploads/fotos/A001.jpg',
+          buttonText: 'Ver colección',
+          targetUrl: '/catalogo'
+        })
+      });
+      vi.stubGlobal('fetch', fetch);
+
+      const first = render(<PromoModal />);
+      expect(await screen.findByRole('dialog')).toBeTruthy();
+      fireEvent.click(screen.getByRole('button', { name: 'Cerrar promoción' }));
+      expect(sessionStorage.getItem('rjoyas_promo_dismissed')).toBe('true');
+      first.unmount();
+      render(<PromoModal />);
+      expect(fetch).toHaveBeenCalledTimes(1);
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+  });
+
+  it('conserva el desglose de neto e IVA en la boleta', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        saleCode: 'R-001',
+        status: 'pagada',
+        paidAt: '2026-12-03',
+        createdAt: '2026-12-03',
+        buyerName: 'Cliente',
+        buyerRut: '12.345.678-5',
+        buyerEmail: 'cliente@example.com',
+        buyerPhone: '+56912345678',
+        deliveryMethod: 'RETIRO',
+        shippingCost: 0,
+        items: [],
+        netAmount: 4118,
+        vatEnabled: true,
+        vatRatePercent: 19,
+        taxAmount: 782,
+        totalAmount: 4900
+      })
+    }));
+
+    render(
+      <MemoryRouter initialEntries={['/comprobante/R-001']}>
+        <CartProvider>
+          <Routes><Route path="/comprobante/:saleCode" element={<ReceiptPage />} /></Routes>
+        </CartProvider>
+      </MemoryRouter>
+    );
+    expect(await screen.findByText('Neto: $4.118')).toBeTruthy();
+    expect(screen.getByText('IVA (19%): $782')).toBeTruthy();
   });
 });
 
