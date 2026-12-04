@@ -31,8 +31,12 @@ const defaultSlide = {
   subtitle: 'Joyas para acompañar tus momentos especiales.',
   imageUrl: '/uploads/fotos/A001.jpg',
   buttonText: 'Descubrir la colección',
+  buttonUrl: '/catalogo',
   targetUrl: '/catalogo'
 };
+
+const destination = (item) => item.buttonUrl || item.targetUrl || '';
+const hasCopy = (...values) => values.some((value) => typeof value === 'string' && value.trim());
 
 export function HeroCarousel() {
   const [slides, setSlides] = useState([defaultSlide]);
@@ -41,7 +45,10 @@ export function HeroCarousel() {
   useEffect(() => {
     request('/hero-slides')
       .then((items) => {
-        if (items?.length) setSlides(items);
+        if (items?.length) {
+          setSlides(items);
+          setActive(0);
+        }
       })
       .catch(() => {});
   }, []);
@@ -54,29 +61,44 @@ export function HeroCarousel() {
 
   const move = (offset) => setActive((index) => (index + offset + slides.length) % slides.length);
   const slide = slides[active] || defaultSlide;
+  const slideHasCopy = hasCopy(slide.title, slide.subtitle);
+  const slideUrl = destination(slide);
 
   return (
     <section className="hero hero-carousel" aria-label="Colecciones destacadas">
-      {slides.map((item, index) => (
-        <div
-          className={`hero-slide${index === active ? ' is-active' : ''}`}
-          key={item.id || `${item.title}-${index}`}
-          style={{ backgroundImage: `linear-gradient(90deg, rgb(15 14 15 / 68%), rgb(15 14 15 / 14%)), url("${item.imageUrl || defaultSlide.imageUrl}")` }}
-          aria-hidden={index !== active}
-        />
-      ))}
-      <div className="hero-copy" key={slide.id || slide.title}>
-        <span className="eyebrow">Plata 925 · R Joyas</span>
-        <h1>{slide.title}</h1>
-        <p>{slide.subtitle}</p>
-        <a className="btn-burgundy" href={slide.targetUrl || '/catalogo'}>{slide.buttonText || 'Ver colección'}</a>
-      </div>
+      {slides.map((item, index) => {
+        const itemHasCopy = hasCopy(item.title, item.subtitle);
+        const itemUrl = destination(item);
+        const style = {
+          backgroundImage: `${itemHasCopy ? 'linear-gradient(90deg, rgb(15 14 15 / 68%), rgb(15 14 15 / 14%)), ' : ''}url("${item.imageUrl || defaultSlide.imageUrl}")`
+        };
+        const props = {
+          className: `hero-slide${index === active ? ' is-active' : ''}${!itemHasCopy && itemUrl ? ' hero-slide--link' : ''}`,
+          key: item.id || `${item.title || 'slide'}-${index}`,
+          style,
+          'aria-hidden': index !== active
+        };
+
+        return !itemHasCopy && itemUrl
+          ? <a {...props} href={itemUrl} aria-label={`Abrir campaña ${index + 1}`} tabIndex={index === active ? 0 : -1} />
+          : <div {...props} />;
+      })}
+      {slideHasCopy && (
+        <div className="hero-copy" key={slide.id || slide.title || active}>
+          <span className="eyebrow">Plata 925 · R Joyas</span>
+          {slide.title?.trim() && <h1>{slide.title}</h1>}
+          {slide.subtitle?.trim() && <p>{slide.subtitle}</p>}
+          {slide.buttonText?.trim() && slideUrl && (
+            <a className="btn btn-primary btn-burgundy" href={slideUrl}>{slide.buttonText}</a>
+          )}
+        </div>
+      )}
       {slides.length > 1 && <>
-        <button className="hero-arrow hero-arrow--previous" type="button" aria-label="Imagen anterior" onClick={() => move(-1)}>‹</button>
-        <button className="hero-arrow hero-arrow--next" type="button" aria-label="Imagen siguiente" onClick={() => move(1)}>›</button>
+        <button className="btn btn-outline-light btn-sm hero-arrow hero-arrow--previous" type="button" aria-label="Imagen anterior" onClick={() => move(-1)}>‹</button>
+        <button className="btn btn-outline-light btn-sm hero-arrow hero-arrow--next" type="button" aria-label="Imagen siguiente" onClick={() => move(1)}>›</button>
         <div className="hero-dots" aria-label="Seleccionar imagen">
           {slides.map((item, index) => (
-            <button type="button" key={item.id || index} aria-label={`Mostrar imagen ${index + 1}`} aria-pressed={index === active} onClick={() => setActive(index)} />
+            <button className="btn hero-dot" type="button" key={item.id || index} aria-label={`Mostrar imagen ${index + 1}`} aria-pressed={index === active} onClick={() => setActive(index)} />
           ))}
         </div>
       </>}
@@ -85,61 +107,83 @@ export function HeroCarousel() {
 }
 
 export function PromoModal() {
+  const [promos, setPromos] = useState([]);
   const [promo, setPromo] = useState(null);
-  const [visible, setVisible] = useState(false);
 
   useEffect(() => {
-    if (sessionStorage.getItem('rjoyas_promo_dismissed') === 'true') return;
     request('/promo-modal')
       .then((result) => {
-        if (result?.active) {
-          setPromo(result);
-          setVisible(true);
-        }
+        const activePromos = (Array.isArray(result) ? result : result ? [result] : [])
+          .filter((item) => item.active && item.imageUrl);
+        setPromos(activePromos);
+        setPromo(activePromos.find((item) => !sessionStorage.getItem(`rjoyas_promo_dismissed:${item.id}`)) || null);
       })
       .catch(() => {});
   }, []);
 
-  if (!visible || !promo) return null;
   const close = () => {
-    sessionStorage.setItem('rjoyas_promo_dismissed', 'true');
-    setVisible(false);
+    if (promo?.id != null) sessionStorage.setItem(`rjoyas_promo_dismissed:${promo.id}`, 'true');
+    setPromo(promos.find((item) => item.id !== promo?.id && !sessionStorage.getItem(`rjoyas_promo_dismissed:${item.id}`)) || null);
   };
+
+  if (!promo) return null;
+
+  const title = promo.title?.trim();
+  const subtitle = promo.subtitle?.trim();
+  const description = promo.description?.trim();
+  const showCopy = hasCopy(title, subtitle);
+  const url = destination(promo);
+  const image = <img src={promo.imageUrl} alt={title || subtitle || 'Promoción de R Joyas'} />;
+  const labelId = title ? 'promo-title' : undefined;
 
   return (
     <div className="promo-overlay" role="presentation" onMouseDown={(event) => {
       if (event.target === event.currentTarget) close();
     }}>
-      <section className="promo-modal" role="dialog" aria-modal="true" aria-labelledby="promo-title">
-        <button className="promo-close" type="button" aria-label="Cerrar promoción" onClick={close}>×</button>
-        {promo.imageUrl && <img src={promo.imageUrl} alt="" />}
-        <div className="promo-modal__copy">
-          <span className="editorial-kicker">Una invitación especial</span>
-          <h2 id="promo-title">{promo.title}</h2>
-          <p>{promo.description}</p>
-          <a className="btn-burgundy" href={promo.targetUrl} onClick={close}>{promo.buttonText}</a>
-        </div>
+      <section
+        className={`promo-modal${showCopy ? '' : ' promo-modal--image-only'}`}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={labelId}
+        aria-label={labelId ? undefined : 'Promoción'}
+      >
+        <button className="btn-close promo-close" type="button" aria-label="Cerrar promoción" onClick={close} />
+        {url ? (
+          <a className="promo-modal__image-link" href={url} onClick={close}>{image}</a>
+        ) : image}
+        {showCopy && (
+          <div className="promo-modal__copy">
+            {title && <h2 id={labelId}>{title}</h2>}
+            {subtitle && <p className="promo-modal__subtitle">{subtitle}</p>}
+            {description && <p>{description}</p>}
+            {promo.buttonText?.trim() && url && (
+              <a className="btn btn-primary btn-burgundy" href={url} onClick={close}>{promo.buttonText}</a>
+            )}
+          </div>
+        )}
       </section>
     </div>
   );
 }
 
-const blankSlide = { title: '', subtitle: '', imageUrl: '', buttonText: 'Ver colección', targetUrl: '/catalogo', sortOrder: 0, active: true };
-const blankPromo = { active: false, title: '', description: '', imageUrl: '', buttonText: 'Descubrir', targetUrl: '/catalogo' };
+const blankSlide = { title: '', subtitle: '', imageUrl: '', buttonText: '', buttonUrl: '', targetUrl: '', sortOrder: 0, active: true };
+const blankPromo = { active: false, title: '', subtitle: '', description: '', imageUrl: '', buttonText: '', buttonUrl: '', targetUrl: '' };
 
 export function CampaignAdmin({ type }) {
   const isHero = type === 'hero';
   const [slides, setSlides] = useState([]);
   const [slide, setSlide] = useState(blankSlide);
   const [editingId, setEditingId] = useState(null);
+  const [promos, setPromos] = useState([]);
   const [promo, setPromo] = useState(blankPromo);
+  const [editingPromoId, setEditingPromoId] = useState(null);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
 
   const load = async () => {
     if (isHero) setSlides(await request('/admin/hero-slides'));
-    else setPromo({ ...blankPromo, ...(await request('/admin/promo-modal') || {}) });
+    else setPromos(await request('/admin/promo-modal'));
   };
 
   useEffect(() => {
@@ -168,8 +212,9 @@ export function CampaignAdmin({ type }) {
     setBusy(true);
     setError('');
     try {
-      if (editingId) await request(`/admin/hero-slides/${editingId}`, { method: 'PUT', body: JSON.stringify(slide) });
-      else await request('/admin/hero-slides', { method: 'POST', body: JSON.stringify(slide) });
+      const data = { ...slide, targetUrl: slide.buttonUrl || slide.targetUrl, buttonUrl: slide.buttonUrl || slide.targetUrl };
+      if (editingId) await request(`/admin/hero-slides/${editingId}`, { method: 'PUT', body: JSON.stringify(data) });
+      else await request('/admin/hero-slides', { method: 'POST', body: JSON.stringify(data) });
       setSlide(blankSlide);
       setEditingId(null);
       setNotice('Slide guardado.');
@@ -193,9 +238,9 @@ export function CampaignAdmin({ type }) {
 
   const moveSlide = async (index, offset) => {
     const reordered = [...slides];
-    const destination = index + offset;
-    if (destination < 0 || destination >= reordered.length) return;
-    [reordered[index], reordered[destination]] = [reordered[destination], reordered[index]];
+    const destinationIndex = index + offset;
+    if (destinationIndex < 0 || destinationIndex >= reordered.length) return;
+    [reordered[index], reordered[destinationIndex]] = [reordered[destinationIndex], reordered[index]];
     try {
       const saved = await request('/admin/hero-slides/reorder', {
         method: 'PUT',
@@ -212,8 +257,16 @@ export function CampaignAdmin({ type }) {
     setBusy(true);
     setError('');
     try {
-      setPromo(await request('/admin/promo-modal', { method: 'PUT', body: JSON.stringify(promo) }));
-      setNotice('Promoción guardada.');
+      const data = { ...promo, targetUrl: promo.buttonUrl || promo.targetUrl, buttonUrl: promo.buttonUrl || promo.targetUrl };
+      if (editingPromoId) {
+        await request(`/admin/promo-modal/${editingPromoId}`, { method: 'PUT', body: JSON.stringify(data) });
+      } else {
+        await request('/admin/promo-modal', { method: 'POST', body: JSON.stringify(data) });
+      }
+      setPromo(blankPromo);
+      setEditingPromoId(null);
+      setNotice('Ventana promocional guardada.');
+      await load();
     } catch (saveError) {
       setError(saveError.message);
     } finally {
@@ -221,49 +274,126 @@ export function CampaignAdmin({ type }) {
     }
   };
 
+  const togglePromo = async (item) => {
+    setError('');
+    setNotice('');
+    try {
+      await request(`/admin/promo-modal/${item.id}`, {
+        method: 'PUT',
+        body: JSON.stringify({ ...item, active: !item.active, buttonUrl: destination(item), targetUrl: destination(item) })
+      });
+      await load();
+    } catch (toggleError) {
+      setError(toggleError.message);
+    }
+  };
+
+  const deletePromo = async (id) => {
+    setError('');
+    try {
+      await request(`/admin/promo-modal/${id}`, { method: 'DELETE' });
+      if (editingPromoId === id) {
+        setEditingPromoId(null);
+        setPromo(blankPromo);
+      }
+      await load();
+    } catch (deleteError) {
+      setError(deleteError.message);
+    }
+  };
+
+  const startPromoEdit = (item) => {
+    setEditingPromoId(item.id);
+    setPromo({ ...blankPromo, ...item, buttonUrl: destination(item), targetUrl: destination(item) });
+  };
+
+  const cancelPromoEdit = () => {
+    setEditingPromoId(null);
+    setPromo(blankPromo);
+  };
+
   return (
     <main className="admin campaign-admin">
-      <h1>{isHero ? 'Carrusel de inicio' : 'Ventana promocional'}</h1>
-      {error && <div className="alert" role="alert">{error}</div>}
-      {notice && <div className="success" role="status">{notice}</div>}
+      <div className="admin-page-heading">
+        <h1>{isHero ? 'Carrusel de inicio' : 'Ventanas promocionales'}</h1>
+        {!isHero && (
+          <button className="btn btn-primary" type="button" onClick={cancelPromoEdit}>
+            <i className="bi bi-plus-lg me-1" aria-hidden="true" />Nueva ventana
+          </button>
+        )}
+      </div>
+      {error && <div className="alert alert-danger" role="alert">{error}</div>}
+      {notice && <div className="alert alert-success" role="status">{notice}</div>}
       {isHero ? <>
-        <form className="admin-form" onSubmit={saveSlide}>
+        <form className="card admin-form campaign-form" onSubmit={saveSlide}>
           <h2>{editingId ? 'Editar slide' : 'Nuevo slide'}</h2>
-          <input required placeholder="Título editorial" value={slide.title} onChange={(event) => setSlide({ ...slide, title: event.target.value })} />
-          <input placeholder="Subtítulo" value={slide.subtitle} onChange={(event) => setSlide({ ...slide, subtitle: event.target.value })} />
-          <input required placeholder="URL de imagen" value={slide.imageUrl} onChange={(event) => setSlide({ ...slide, imageUrl: event.target.value })} />
-          <label>Subir imagen <input type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => upload(event, setSlide)} /></label>
-          <input required placeholder="Texto del botón" value={slide.buttonText} onChange={(event) => setSlide({ ...slide, buttonText: event.target.value })} />
-          <input required placeholder="Enlace destino" value={slide.targetUrl} onChange={(event) => setSlide({ ...slide, targetUrl: event.target.value })} />
-          <label><input type="checkbox" checked={slide.active} onChange={(event) => setSlide({ ...slide, active: event.target.checked })} /> Publicado</label>
-          <button className="btn-burgundy" disabled={busy}>{busy ? 'Guardando…' : 'Guardar slide'}</button>
-          {editingId && <button type="button" onClick={() => { setEditingId(null); setSlide(blankSlide); }}>Cancelar edición</button>}
+          <div className="row g-3">
+            <div className="col-md-6"><label className="form-label">Título (opcional)<input className="form-control form-control-sm" placeholder="Título editorial" value={slide.title || ''} onChange={(event) => setSlide({ ...slide, title: event.target.value })} /></label></div>
+            <div className="col-md-6"><label className="form-label">Subtítulo (opcional)<input className="form-control form-control-sm" placeholder="Subtítulo" value={slide.subtitle || ''} onChange={(event) => setSlide({ ...slide, subtitle: event.target.value })} /></label></div>
+            <div className="col-md-6"><label className="form-label">URL de imagen<input className="form-control form-control-sm" required placeholder="https://... o /uploads/..." value={slide.imageUrl || ''} onChange={(event) => setSlide({ ...slide, imageUrl: event.target.value })} /></label></div>
+            <div className="col-md-6"><label className="form-label">Subir imagen<input className="form-control form-control-sm" type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => upload(event, setSlide)} /></label></div>
+            <div className="col-md-6"><label className="form-label">Texto del botón (opcional)<input className="form-control form-control-sm" placeholder="Texto del botón" value={slide.buttonText || ''} onChange={(event) => setSlide({ ...slide, buttonText: event.target.value })} /></label></div>
+            <div className="col-md-6"><label className="form-label">Enlace / buttonUrl (opcional)<input className="form-control form-control-sm" placeholder="/catalogo o URL" value={destination(slide)} onChange={(event) => setSlide({ ...slide, buttonUrl: event.target.value, targetUrl: event.target.value })} /></label></div>
+          </div>
+          <div className="d-flex flex-wrap align-items-center gap-3">
+            <div className="form-check form-switch"><input className="form-check-input" id="hero-slide-active" type="checkbox" checked={slide.active} onChange={(event) => setSlide({ ...slide, active: event.target.checked })} /><label className="form-check-label" htmlFor="hero-slide-active">Activa / Publicada</label></div>
+            <div className="d-flex gap-2 ms-auto">
+              {editingId && <button className="btn btn-outline-secondary btn-sm" type="button" onClick={() => { setEditingId(null); setSlide(blankSlide); }}>Cancelar</button>}
+              <button className="btn btn-primary" disabled={busy}>{busy ? 'Guardando…' : 'Guardar slide'}</button>
+            </div>
+          </div>
         </form>
         <div className="campaign-list">
           {slides.map((item, index) => (
-            <article key={item.id}>
+            <article className="campaign-card" key={item.id}>
               <img src={item.imageUrl} alt="" />
-              <div><strong>{item.title}</strong><p>{item.subtitle}</p><small>{item.active ? 'Publicado' : 'Oculto'}</small></div>
-              <button type="button" onClick={() => moveSlide(index, -1)} aria-label={`Subir ${item.title}`}>↑</button>
-              <button type="button" onClick={() => moveSlide(index, 1)} aria-label={`Bajar ${item.title}`}>↓</button>
-              <button type="button" onClick={() => { setEditingId(item.id); setSlide(item); }}>Editar</button>
-              <button type="button" onClick={() => deleteSlide(item.id)}>Eliminar</button>
+              <div className="campaign-card__copy"><strong>{item.title || 'Slide sin título'}</strong><p>{item.subtitle || 'Imagen sin texto superpuesto'}</p><small>{item.active ? 'Publicada' : 'Oculta'}</small></div>
+              <button className="btn btn-outline-secondary btn-sm" type="button" onClick={() => moveSlide(index, -1)} aria-label={`Subir ${item.title || 'slide'}`}><i className="bi bi-arrow-up" /></button>
+              <button className="btn btn-outline-secondary btn-sm" type="button" onClick={() => moveSlide(index, 1)} aria-label={`Bajar ${item.title || 'slide'}`}><i className="bi bi-arrow-down" /></button>
+              <button className="btn btn-outline-secondary btn-sm" type="button" onClick={() => { setEditingId(item.id); setSlide({ ...blankSlide, ...item, buttonUrl: destination(item), targetUrl: destination(item) }); }}>Editar</button>
+              <button className="btn btn-outline-danger btn-sm" type="button" onClick={() => deleteSlide(item.id)}>Eliminar</button>
             </article>
           ))}
         </div>
-      </> : (
-        <form className="admin-form" onSubmit={savePromo}>
-          <h2>Contenido del pop-up</h2>
-          <label><input type="checkbox" checked={promo.active} onChange={(event) => setPromo({ ...promo, active: event.target.checked })} /> Mostrar promoción</label>
-          <input required placeholder="Título" value={promo.title} onChange={(event) => setPromo({ ...promo, title: event.target.value })} />
-          <textarea placeholder="Descripción" value={promo.description} onChange={(event) => setPromo({ ...promo, description: event.target.value })} />
-          <input placeholder="URL de imagen" value={promo.imageUrl || ''} onChange={(event) => setPromo({ ...promo, imageUrl: event.target.value })} />
-          <label>Subir imagen <input type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => upload(event, setPromo)} /></label>
-          <input required placeholder="Texto del botón" value={promo.buttonText} onChange={(event) => setPromo({ ...promo, buttonText: event.target.value })} />
-          <input required placeholder="Enlace destino" value={promo.targetUrl} onChange={(event) => setPromo({ ...promo, targetUrl: event.target.value })} />
-          <button className="btn-burgundy" disabled={busy}>{busy ? 'Guardando…' : 'Guardar promoción'}</button>
+      </> : <>
+        <form className="card admin-form campaign-form" onSubmit={savePromo}>
+          <h2>{editingPromoId ? 'Editar ventana' : 'Nueva ventana promocional'}</h2>
+          <div className="row g-3">
+            <div className="col-md-6"><label className="form-label">Título (opcional)<input className="form-control form-control-sm" placeholder="Título" value={promo.title || ''} onChange={(event) => setPromo({ ...promo, title: event.target.value })} /></label></div>
+            <div className="col-md-6"><label className="form-label">Subtítulo (opcional)<input className="form-control form-control-sm" placeholder="Subtítulo" value={promo.subtitle || ''} onChange={(event) => setPromo({ ...promo, subtitle: event.target.value })} /></label></div>
+            <div className="col-12"><label className="form-label">Descripción (opcional)<textarea className="form-control form-control-sm" rows="2" placeholder="Descripción" value={promo.description || ''} onChange={(event) => setPromo({ ...promo, description: event.target.value })} /></label></div>
+            <div className="col-md-6"><label className="form-label">URL de imagen<input className="form-control form-control-sm" required placeholder="https://... o /uploads/..." value={promo.imageUrl || ''} onChange={(event) => setPromo({ ...promo, imageUrl: event.target.value })} /></label></div>
+            <div className="col-md-6"><label className="form-label">Subir imagen<input className="form-control form-control-sm" type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => upload(event, setPromo)} /></label></div>
+            <div className="col-md-6"><label className="form-label">Texto del botón (opcional)<input className="form-control form-control-sm" placeholder="Texto del botón" value={promo.buttonText || ''} onChange={(event) => setPromo({ ...promo, buttonText: event.target.value })} /></label></div>
+            <div className="col-md-6"><label className="form-label">Enlace / buttonUrl (opcional)<input className="form-control form-control-sm" placeholder="/catalogo o URL" value={destination(promo)} onChange={(event) => setPromo({ ...promo, buttonUrl: event.target.value, targetUrl: event.target.value })} /></label></div>
+          </div>
+          <div className="d-flex flex-wrap align-items-center gap-3">
+            <div className="form-check form-switch"><input className="form-check-input" id="promo-active" type="checkbox" checked={promo.active} onChange={(event) => setPromo({ ...promo, active: event.target.checked })} /><label className="form-check-label" htmlFor="promo-active">Activa / Publicada</label></div>
+            <div className="d-flex gap-2 ms-auto">
+              {editingPromoId && <button className="btn btn-outline-secondary btn-sm" type="button" onClick={cancelPromoEdit}>Cancelar</button>}
+              <button className="btn btn-primary" disabled={busy}>{busy ? 'Guardando…' : editingPromoId ? 'Guardar cambios' : 'Crear ventana'}</button>
+            </div>
+          </div>
         </form>
-      )}
+        <section className="card admin-card mt-4">
+          <div className="card-header"><h2 className="h5 mb-0">Ventanas guardadas</h2></div>
+          <div className="campaign-list card-body">
+            {promos.map((item) => (
+              <article className="campaign-card campaign-card--promo" key={item.id}>
+                <img src={item.imageUrl} alt="" />
+                <div className="campaign-card__copy"><strong>{item.title || item.subtitle || 'Promoción solo imagen'}</strong><p>{item.description || 'Sin descripción'}</p><small>ID {item.id} · {item.active ? 'Publicada' : 'Pausada'}</small></div>
+                <div className="form-check form-switch">
+                  <input className="form-check-input" id={`promo-enabled-${item.id}`} type="checkbox" checked={item.active} onChange={() => togglePromo(item)} />
+                  <label className="form-check-label" htmlFor={`promo-enabled-${item.id}`}>{item.active ? 'Activa' : 'Inactiva'}</label>
+                </div>
+                <button className="btn btn-outline-secondary btn-sm" type="button" onClick={() => startPromoEdit(item)}>Editar</button>
+                <button className="btn btn-outline-danger btn-sm" type="button" onClick={() => deletePromo(item.id)}>Eliminar</button>
+              </article>
+            ))}
+            {promos.length === 0 && <p className="mb-0 text-secondary">Aún no hay ventanas promocionales.</p>}
+          </div>
+        </section>
+      </>}
     </main>
   );
 }

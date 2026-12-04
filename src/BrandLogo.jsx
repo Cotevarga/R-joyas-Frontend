@@ -1,5 +1,4 @@
 import { Link } from 'react-router-dom';
-import './brand.css';
 
 export default function BrandLogo({ className = '', variant = 'light' }) {
   const dark = variant === 'dark';

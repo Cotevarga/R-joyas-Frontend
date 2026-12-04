@@ -18,7 +18,7 @@ export default class ErrorBoundary extends Component {
           <section>
             <h1>No pudimos cargar R Joyas de Plata</h1>
             <p>Ocurrió un error inesperado al mostrar esta página.</p>
-            <button className="btn-silver" onClick={() => window.location.reload()}>
+            <button className="btn btn-dark btn-silver" onClick={() => window.location.reload()}>
               Recargar página
             </button>
           </section>

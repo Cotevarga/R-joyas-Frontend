@@ -87,7 +87,7 @@ export function AboutPage() {
             <h2>{content.passionTitle}</h2>
             <p>{content.passionParagraphOne}</p>
             <p>{content.passionParagraphTwo}</p>
-            <Link className="btn-silver" to="/catalogo">Descubrir la colección</Link>
+            <Link className="btn btn-dark btn-silver" to="/catalogo">Descubrir la colección</Link>
           </div>
           <blockquote className="editorial-quote">{content.quote}<span>R Joyas de Plata</span></blockquote>
         </section>
@@ -122,10 +122,10 @@ export function BlogPage() {
       <PageError error={error} />
       <div className="filters sticky-filter-bar blog-filters">
         <label className="catalog-search">
-          <input aria-label="Buscar artículos" placeholder="Buscar artículos..." value={query} onChange={(event) => setQuery(event.target.value)} />
+          <input className="form-control" aria-label="Buscar artículos" placeholder="Buscar artículos..." value={query} onChange={(event) => setQuery(event.target.value)} />
           <i className="bi bi-search" aria-hidden="true" />
         </label>
-        <select aria-label="Filtrar por tema" value={category} onChange={(event) => setCategory(event.target.value)}>
+        <select className="form-select" aria-label="Filtrar por tema" value={category} onChange={(event) => setCategory(event.target.value)}>
           <option value="">Todos los temas</option>
           {categories.map((value) => <option key={value}>{value}</option>)}
         </select>
@@ -166,7 +166,7 @@ export function BlogArticlePage() {
       <p className="blog-article__intro">{article.excerpt}</p>
       <ArticleContent content={article.content} />
       <aside className="editorial-note">Si una pieza tiene piedras naturales, perlas, baño o acabado especial, consulta sus cuidados antes de aplicar cualquier producto.</aside>
-      <Link className="btn-silver" to="/catalogo">Ver joyas de Plata 925</Link>
+      <Link className="btn btn-dark btn-silver" to="/catalogo">Ver joyas de Plata 925</Link>
     </main>
   );
 }
@@ -230,11 +230,11 @@ export function AdminAboutPage() {
           <label className={multiline ? 'editorial-admin__wide' : ''} key={key}>
             {label}
             {multiline
-              ? <textarea required={key !== 'quote'} rows="4" value={form[key] || ''} onChange={(event) => setForm({ ...form, [key]: event.target.value })} />
-              : <input required value={form[key] || ''} onChange={(event) => setForm({ ...form, [key]: event.target.value })} />}
+              ? <textarea className="form-control" required={key !== 'quote'} rows="4" value={form[key] || ''} onChange={(event) => setForm({ ...form, [key]: event.target.value })} />
+              : <input className="form-control" required value={form[key] || ''} onChange={(event) => setForm({ ...form, [key]: event.target.value })} />}
           </label>
         ))}
-        <button className="btn-silver" disabled={saving}>{saving ? 'Guardando…' : 'Guardar contenido'}</button>
+        <button className="btn btn-dark btn-silver" disabled={saving}>{saving ? 'Guardando…' : 'Guardar contenido'}</button>
       </form>
     </main>
   );
@@ -316,19 +316,19 @@ export function AdminBlogPage() {
       {notice && <div className="success" role="status">{notice}</div>}
       <form className="admin-form" onSubmit={save}>
         <h2>{editing ? 'Editar artículo' : 'Nuevo artículo'}</h2>
-        <label>Título<input required value={form.title} onChange={(event) => setForm({ ...form, title: event.target.value })} /></label>
-        <label>Tema<input required value={form.category} onChange={(event) => setForm({ ...form, category: event.target.value })} /></label>
-        <label className="editorial-admin__wide">Resumen<textarea required rows="3" value={form.excerpt} onChange={(event) => setForm({ ...form, excerpt: event.target.value })} /></label>
-        <label className="editorial-admin__wide">Contenido<textarea required rows="10" value={form.content} onChange={(event) => setForm({ ...form, content: event.target.value })} /></label>
-        <label className="editorial-admin__wide">URL de imagen<input value={form.imageUrl} onChange={(event) => setForm({ ...form, imageUrl: event.target.value })} /></label>
-        <label className="editorial-admin__wide">Subir imagen<input type="file" accept="image/jpeg,image/png,image/webp,image/gif" onChange={upload} /></label>
-        <label><input type="checkbox" checked={form.published} onChange={(event) => setForm({ ...form, published: event.target.checked })} /> Publicado</label>
-        <button className="btn-silver" disabled={saving}>{saving ? 'Guardando…' : editing ? 'Actualizar artículo' : 'Crear artículo'}</button>
-        {editing && <button type="button" onClick={() => { setEditing(null); setForm(emptyPost); }}>Cancelar edición</button>}
+        <label>Título<input className="form-control" required value={form.title} onChange={(event) => setForm({ ...form, title: event.target.value })} /></label>
+        <label>Tema<input className="form-control" required value={form.category} onChange={(event) => setForm({ ...form, category: event.target.value })} /></label>
+        <label className="editorial-admin__wide">Resumen<textarea className="form-control" required rows="3" value={form.excerpt} onChange={(event) => setForm({ ...form, excerpt: event.target.value })} /></label>
+        <label className="editorial-admin__wide">Contenido<textarea className="form-control" required rows="10" value={form.content} onChange={(event) => setForm({ ...form, content: event.target.value })} /></label>
+        <label className="editorial-admin__wide">URL de imagen<input className="form-control" value={form.imageUrl} onChange={(event) => setForm({ ...form, imageUrl: event.target.value })} /></label>
+        <label className="editorial-admin__wide">Subir imagen<input className="form-control form-control-sm" type="file" accept="image/jpeg,image/png,image/webp,image/gif" onChange={upload} /></label>
+        <div className="form-check form-switch"><input className="form-check-input" id="blog-published" type="checkbox" checked={form.published} onChange={(event) => setForm({ ...form, published: event.target.checked })} /><label className="form-check-label" htmlFor="blog-published">Publicado</label></div>
+        <button className="btn btn-dark btn-silver" disabled={saving}>{saving ? 'Guardando…' : editing ? 'Actualizar artículo' : 'Crear artículo'}</button>
+        {editing && <button className="btn btn-outline-secondary btn-sm" type="button" onClick={() => { setEditing(null); setForm(emptyPost); }}>Cancelar edición</button>}
       </form>
       <div className="table-responsive">
         <table><thead><tr><th>Título</th><th>Tema</th><th>Publicado</th><th>Actualizado</th><th>Acciones</th></tr></thead>
-          <tbody>{posts.map((post) => <tr key={post.id}><td>{post.title}</td><td>{post.category}</td><td>{post.published ? 'Sí' : 'No'}</td><td>{post.updatedAt}</td><td><button type="button" onClick={() => edit(post)}>Editar</button><button type="button" onClick={() => remove(post)}>Eliminar</button></td></tr>)}</tbody>
+          <tbody>{posts.map((post) => <tr key={post.id}><td>{post.title}</td><td>{post.category}</td><td>{post.published ? 'Sí' : 'No'}</td><td>{post.updatedAt}</td><td><button className="btn btn-outline-secondary btn-sm" type="button" onClick={() => edit(post)}>Editar</button><button className="btn btn-outline-secondary btn-sm" type="button" onClick={() => remove(post)}>Eliminar</button></td></tr>)}</tbody>
         </table>
       </div>
     </main>

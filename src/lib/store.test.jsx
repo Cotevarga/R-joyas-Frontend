@@ -148,28 +148,49 @@ describe('desglose de IVA visible solo en la boleta', () => {
       expect(screen.getByRole('heading', { name: 'Regalos especiales' })).toBeTruthy();
     });
 
-    it('recuerda cerrar la promoción durante la sesión actual', async () => {
+    it('muestra campañas de imagen limpia como clickeables sin copiar el botón', async () => {
+      vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: async () => [{
+          id: 7,
+          title: '',
+          subtitle: null,
+          imageUrl: '/uploads/fotos/A001.jpg',
+          buttonText: '',
+          buttonUrl: '/catalogo',
+          active: true
+        }]
+      }));
+
+      const { container } = render(<HeroCarousel />);
+      const imageLink = await screen.findByRole('link', { name: 'Abrir campaña 1' });
+      expect(imageLink.getAttribute('href')).toBe('/catalogo');
+      expect(container.querySelector('.hero-copy')).toBeNull();
+      expect(container.querySelector('.hero-slide').style.backgroundImage).not.toContain('linear-gradient');
+    });
+
+    it('muestra los pop-ups activos secuencialmente y recuerda cada cierre por ID', async () => {
       const fetch = vi.fn().mockResolvedValue({
         ok: true,
         status: 200,
-        json: async () => ({
-          active: true,
-          title: 'Una oferta especial',
-          description: 'Descubre la colección.',
-          imageUrl: '/uploads/fotos/A001.jpg',
-          buttonText: 'Ver colección',
-          targetUrl: '/catalogo'
-        })
+        json: async () => [
+          { id: 10, active: true, title: '', subtitle: '', description: 'Texto que debe permanecer oculto sin título ni subtítulo.', imageUrl: '/uploads/fotos/A001.jpg', buttonText: '', buttonUrl: '/catalogo' },
+          { id: 11, active: true, title: 'Oferta especial', imageUrl: '/uploads/fotos/A002.jpg', buttonText: 'Ver colección', buttonUrl: '/catalogo' }
+        ]
       });
       vi.stubGlobal('fetch', fetch);
 
-      const first = render(<PromoModal />);
-      expect(await screen.findByRole('dialog')).toBeTruthy();
-      fireEvent.click(screen.getByRole('button', { name: 'Cerrar promoción' }));
-      expect(sessionStorage.getItem('rjoyas_promo_dismissed')).toBe('true');
-      first.unmount();
       render(<PromoModal />);
-      expect(fetch).toHaveBeenCalledTimes(1);
+      const firstDialog = await screen.findByRole('dialog', { name: 'Promoción' });
+      expect(firstDialog.querySelector('.promo-modal__copy')).toBeNull();
+      expect(firstDialog.querySelector('.promo-modal__image-link').getAttribute('href')).toBe('/catalogo');
+      expect(firstDialog.querySelector('.btn-burgundy')).toBeNull();
+      fireEvent.click(screen.getByRole('button', { name: 'Cerrar promoción' }));
+      expect(sessionStorage.getItem('rjoyas_promo_dismissed:10')).toBe('true');
+      expect(await screen.findByRole('heading', { name: 'Oferta especial' })).toBeTruthy();
+      fireEvent.click(screen.getByRole('button', { name: 'Cerrar promoción' }));
+      expect(sessionStorage.getItem('rjoyas_promo_dismissed:11')).toBe('true');
       expect(screen.queryByRole('dialog')).toBeNull();
     });
   });

@@ -1,6 +1,5 @@
 import { GoogleLogin } from '@react-oauth/google';
 import { useState } from 'react';
-import './google-auth.css';
 
 const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID?.trim() || '';
 const validClientId = /^[A-Za-z0-9_-]+\.apps\.googleusercontent\.com$/.test(clientId);
@@ -24,7 +23,7 @@ export default function GoogleAuthOption({ onCredential }) {
         />
       ) : (
         <button
-          className="google-auth__fallback"
+          className="btn btn-outline-secondary google-auth__fallback"
           type="button"
           onClick={() => setMessage('Configura VITE_GOOGLE_CLIENT_ID en .env para habilitar Google.')}
         >
