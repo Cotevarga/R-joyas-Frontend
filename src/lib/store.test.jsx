@@ -53,6 +53,11 @@ describe('resolución de imágenes de producto', () => {
       '/placeholder-jewel.svg'
     ]);
   });
+
+  it('conserva una URL externa sin anteponerle una ruta local', () => {
+    expect(resolveProductImage('https://res.cloudinary.com/rjoyas/image/upload/a001.jpg', 'A001')[0])
+      .toBe('https://res.cloudinary.com/rjoyas/image/upload/a001.jpg');
+  });
 });
 
 describe('renderizado del catálogo', () => {
