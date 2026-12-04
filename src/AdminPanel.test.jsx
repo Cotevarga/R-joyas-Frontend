@@ -121,7 +121,7 @@ describe('admin WhatsApp contact', () => {
       if (url.endsWith('/admin/credit-notes') || url.endsWith('/admin/products')) {
         return { ok: true, status: 200, json: async () => [] };
       }
-      if (url.endsWith('/orders/RJ-1/invoice')) {
+      if (url.endsWith('/admin/orders/RJ-1/invoice')) {
         return { ok: true, status: 200, json: async () => ({ buyerPhone: '+56 9 1234 5678' }) };
       }
       throw new Error(`Unexpected request: ${url}`);

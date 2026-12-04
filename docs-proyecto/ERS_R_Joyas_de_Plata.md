@@ -46,7 +46,7 @@ La interfaz pública incluye Inicio, Catálogo, Descuentos, Blog, Quiénes Somos
 | RF-15 | El backend recalculará los precios desde catálogo y validará stock con bloqueo transaccional antes de aceptar la orden. |
 | RF-16 | El sistema creará una sesión Flow firmada con HMAC-SHA256 cuando existan credenciales; en sandbox podrá usar el flujo de demostración. |
 | RF-17 | El sistema verificará pagos aprobados con el proveedor correspondiente y descontará stock transaccionalmente solo después de confirmar el pago. |
-| RF-18 | El cliente podrá consultar el comprobante por código de venta; el documento mostrará artículos, cantidades, descuentos, despacho e IVA cuando aplique. |
+| RF-18 | Las ventas nuevas tendrán un código corto basado en el identificador de la orden y un enlace privado distinto para consultar el comprobante; la numeración puede tener saltos y los enlaces antiguos seguirán funcionando. El administrador podrá consultar por código de venta. El comprobante mostrará artículos, cantidades, descuentos, despacho e IVA cuando aplique. |
 | RF-19 | El administrador podrá cancelar órdenes pendientes de pago. |
 | RF-20 | El administrador podrá emitir notas de crédito parciales o totales para ventas pagadas; el stock devuelto se repondrá y la venta quedará marcada como devuelta cuando todas las líneas se restituyan. |
 | RF-21 | El administrador podrá crear, editar, activar, desactivar y eliminar productos, incluidos costo, precio, descuento, stock, peso, descripción y foto. |

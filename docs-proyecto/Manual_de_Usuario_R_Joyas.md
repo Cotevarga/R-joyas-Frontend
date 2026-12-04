@@ -36,7 +36,7 @@ Los banners y las ventanas promocionales pueden enlazar directamente a una secci
 Las órdenes pendientes reservan el stock por 15 minutos. Si la reserva vence antes de completar el pago, la disponibilidad se vuelve a validar al recibir la confirmación.
 
 ### Comprobante, contacto y WhatsApp
-- El comprobante se abre en `/comprobante/<código-de-venta>` y puede imprimirse con **Imprimir comprobante**.
+- Las ventas nuevas reciben un código corto, por ejemplo `RJ-000123`, para compartir con el equipo. El comprobante se abre mediante un enlace privado distinto al código y puede imprimirse con **Imprimir comprobante**. No compartas ese enlace públicamente; los enlaces anteriores siguen funcionando.
 - Usa Contacto para enviar una consulta o reclamo.
 - El botón flotante de WhatsApp inicia una conversación con el equipo.
 

@@ -80,7 +80,7 @@ sequenceDiagram
         FlowService-->>FlowApi: Confirmation complete
         FlowApi-->>Flow: 200 confirmation
         Flow->>FlowApi: Return customer with token
-        FlowApi-->>Client: Redirect to receipt by sale code
+        FlowApi-->>Client: Redirect using private receipt token or legacy sale code
     end
 ```
 

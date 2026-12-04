@@ -149,6 +149,86 @@ describe('desglose de IVA visible solo en la boleta', () => {
     expect(screen.getByText('Total', { exact: true })).toBeTruthy();
   });
 
+  it('muestra el código corto y enlaza el comprobante privado en transferencias', async () => {
+    localStorage.setItem('rjoyas_cart', JSON.stringify(cart));
+    vi.stubGlobal('fetch', vi.fn(async (url) => {
+      let data;
+      if (url.endsWith('/logistics/config')) data = { shippingEnabled: false, rates: [] };
+      else if (url.endsWith('/payments/methods')) data = { methods: [{ id: 'BANK_TRANSFER', label: 'Transferencia', enabled: true }] };
+      else if (url.endsWith('/payments/transfer/create')) data = {
+        saleCode: 'RJ-000123', receiptToken: 'RC-PRIVATE', paymentMethod: 'BANK_TRANSFER',
+        pendingConfirmation: true, totalAmount: 4900
+      };
+      else throw new Error(`Solicitud inesperada: ${url}`);
+      return { ok: true, status: 200, json: async () => data };
+    }));
+
+    render(<MemoryRouter><CartProvider><Checkout /></CartProvider></MemoryRouter>);
+    await screen.findByRole('radio', { name: 'Transferencia' });
+    fireEvent.change(screen.getByPlaceholderText('Nombre completo'), { target: { value: 'Cliente' } });
+    fireEvent.change(screen.getByPlaceholderText('RUT'), { target: { value: '12.345.678-5' } });
+    fireEvent.change(screen.getByPlaceholderText('Correo electrónico'), { target: { value: 'cliente@example.cl' } });
+    fireEvent.change(screen.getByPlaceholderText('Teléfono de contacto'), { target: { value: '+56912345678' } });
+    fireEvent.change(screen.getByLabelText('Método de entrega'), { target: { value: 'RETIRO' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Crear pedido para transferir' }));
+    expect(await screen.findByText('RJ-000123')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Ver estado del pedido' }).getAttribute('href')).toBe('/comprobante/RC-PRIVATE');
+  });
+
+  it('abre el enlace privado después de confirmar Flow sandbox', async () => {
+    localStorage.setItem('rjoyas_cart', JSON.stringify(cart));
+    const fetch = vi.fn(async (url) => {
+      if (url.endsWith('/payments/flow/confirm?token=flow-token')) return { ok: true, status: 204 };
+      let data;
+      if (url.endsWith('/logistics/config')) data = { shippingEnabled: false, rates: [] };
+      else if (url.endsWith('/payments/methods')) data = { methods: [{ id: 'FLOW', label: 'Flow', enabled: true }] };
+      else if (url.endsWith('/payments/flow/create')) data = {
+        saleCode: 'RJ-000123', receiptToken: 'RC-PRIVATE', flowToken: 'flow-token', demoMode: true
+      };
+      else if (url.endsWith('/orders/RC-PRIVATE/invoice')) data = {
+        saleCode: 'RJ-000123', status: 'pagada', items: []
+      };
+      else throw new Error(`Solicitud inesperada: ${url}`);
+      return { ok: true, status: 200, json: async () => data };
+    });
+    vi.stubGlobal('fetch', fetch);
+
+    render(
+      <MemoryRouter initialEntries={['/checkout']}>
+        <CartProvider><Routes>
+          <Route path="/checkout" element={<Checkout />} />
+          <Route path="/comprobante/:saleCode" element={<ReceiptPage />} />
+        </Routes></CartProvider>
+      </MemoryRouter>
+    );
+    await screen.findByRole('radio', { name: 'Flow' });
+    fireEvent.change(screen.getByPlaceholderText('Nombre completo'), { target: { value: 'Cliente' } });
+    fireEvent.change(screen.getByPlaceholderText('RUT'), { target: { value: '12.345.678-5' } });
+    fireEvent.change(screen.getByPlaceholderText('Correo electrónico'), { target: { value: 'cliente@example.cl' } });
+    fireEvent.change(screen.getByPlaceholderText('Teléfono de contacto'), { target: { value: '+56912345678' } });
+    fireEvent.change(screen.getByLabelText('Método de entrega'), { target: { value: 'RETIRO' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Continuar al pago' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Confirmar pago sandbox' }));
+    expect(await screen.findByText('N° RJ-000123')).toBeTruthy();
+    expect(fetch).toHaveBeenCalledWith(expect.stringContaining('/orders/RC-PRIVATE/invoice'), expect.anything());
+  });
+
+  it('permite al administrador consultar el comprobante con el código corto', async () => {
+    const fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({ saleCode: 'RJ-000123', status: 'pendiente_pago', items: [] })
+    });
+    vi.stubGlobal('fetch', fetch);
+    render(
+      <MemoryRouter initialEntries={['/admin/comprobante/RJ-000123']}>
+        <CartProvider><Routes><Route path="/admin/comprobante/:saleCode" element={<ReceiptPage admin />} /></Routes></CartProvider>
+      </MemoryRouter>
+    );
+    expect(await screen.findByText('N° RJ-000123')).toBeTruthy();
+    expect(fetch).toHaveBeenCalledWith(expect.stringContaining('/admin/orders/RJ-000123/invoice'), expect.anything());
+  });
+
   describe('campañas administrables de inicio', () => {
     it('avanza entre slides cargados desde la API y conserva un hero visible', async () => {
       vi.stubGlobal('fetch', vi.fn().mockResolvedValue({

@@ -74,14 +74,16 @@ Al iniciar, si la base no contiene productos, se importa el catálogo inicial de
 ## Carrito, pagos, pedidos y notas de crédito
 
 El carrito vive en `localStorage`; no existe un endpoint REST `/cart`. Al crear una orden, el backend vuelve a validar producto, precio, stock, despacho e impuestos.
+Las ventas nuevas tienen un `saleCode` corto basado en el identificador de la orden (por ejemplo, `RJ-000123`) y un `receiptToken` privado independiente. La numeración puede tener saltos. Los códigos de ventas antiguas y sus enlaces de comprobante no cambian.
 
 | Método y URL | Auth | Request | Éxito y respuesta | Errores |
 |---|---|---|---|---|
-| `POST /payments/flow/create` | Público | `{"buyerName":"Ana","buyerEmail":"ana@example.cl","buyerPhone":"+56912345678","shippingAddress":"Calle 1","buyerRut":"123456785","region":"Metropolitana de Santiago","commune":"Santiago","deliveryMethod":"DESPACHO","items":[{"productId":1,"quantity":1,"selectedSize":"M","engravingText":null}]}` | `200` `{"saleCode":"RJ-...","flowToken":"...","totalAmount":15990,"redirectUrl":"...","demoMode":false}`. | `400`, `409`, `500` |
+| `POST /payments/flow/create` | Público | `{"buyerName":"Ana","buyerEmail":"ana@example.cl","buyerPhone":"+56912345678","shippingAddress":"Calle 1","buyerRut":"123456785","region":"Metropolitana de Santiago","commune":"Santiago","deliveryMethod":"DESPACHO","items":[{"productId":1,"quantity":1,"selectedSize":"M","engravingText":null}]}` | `200` con `saleCode`, `receiptToken` privado, `flowToken`, `totalAmount`, `redirectUrl` y `demoMode`. | `400`, `409`, `500` |
 | `POST /payments/flow/confirm?token={token}` | Público, llamada Flow | Token de pago en query | `200` sin cuerpo después de verificar el estado en Flow y confirmar la orden. | `400`, `409` |
-| `GET /payments/flow/return?token={token}` | Público, retorno Flow | Token en query | `302` hacia `/comprobante/{saleCode}` tras confirmar pago. | `400`, `409` |
-| `GET /orders/{saleCode}/invoice` | Público con código | `saleCode` de ruta | `200` `InvoiceView`, con líneas, entrega, impuesto, total y estado. | `404` |
+| `GET /payments/flow/return?token={token}` | Público, retorno Flow | Token en query | `302` hacia `/comprobante/{receiptToken}` tras confirmar pago. | `400`, `409` |
+| `GET /orders/{receiptToken}/invoice` | Público con enlace privado | Token privado de ruta; las ventas antiguas aceptan su código original. | `200` `InvoiceView`, con líneas, entrega, impuesto, total y estado. | `404` |
 | `GET /admin/orders?status=pagada` | ADMIN | Query opcional `status` | `200` lista `AdminOrderView`. | `403` |
+| `GET /admin/orders/{saleCode}/invoice` | ADMIN | Código de venta | `200` `InvoiceView`. | `403`, `404` |
 | `PATCH /admin/orders/{saleCode}/cancel` | ADMIN | Código de venta | `200` orden cancelada si estaba pendiente de pago. | `403`, `404`, `409` |
 | `PATCH /admin/orders/{saleCode}/confirm-transfer` | ADMIN | Código de venta; sin cuerpo. | `200` `AdminOrderView` tras confirmar una transferencia bancaria. | `403`, `404`, `409` |
 | `PATCH /admin/orders/{saleCode}/confirm-manual-payment` | ADMIN | Código de venta; sin cuerpo. | `200` `AdminOrderView` tras confirmar transferencia o pago por WhatsApp. | `403`, `404`, `409` |
@@ -93,7 +95,7 @@ El carrito vive en `localStorage`; no existe un endpoint REST `/cart`. Al crear 
 
 ## Medios de pago adicionales
 
-Las rutas de creación reciben el mismo `CreateFlowOrderRequest` que `POST /payments/flow/create`. El inicio de checkout responde con `CheckoutStart`, que incluye código de venta, método, total, URL de redirección y datos de confirmación cuando correspondan.
+Las rutas de creación reciben el mismo `CreateFlowOrderRequest` que `POST /payments/flow/create`. El inicio de checkout responde con `CheckoutStart`, que incluye código de venta, `receiptToken` privado, método, total, URL de redirección y datos de confirmación cuando correspondan.
 
 | Método y URL | Auth | Request | Éxito y respuesta | Errores |
 |---|---|---|---|---|
@@ -103,7 +105,7 @@ Las rutas de creación reciben el mismo `CreateFlowOrderRequest` que `POST /paym
 | `POST /payments/transfer/create` | Público | `CreateFlowOrderRequest` | `200` `CheckoutStart` con datos bancarios y confirmación pendiente. | `400`, `409`, `500` |
 | `POST /payments/whatsapp/create` | Público | `CreateFlowOrderRequest` | `200` `CheckoutStart` con datos de contacto y confirmación pendiente. | `400`, `409`, `500` |
 | `POST /payments/webpay/return?token_ws={token}` | Retorno Transbank | Token de Transbank (`TBK_TOKEN` para rechazo). | `302` hacia comprobante tras completar el pago o a checkout si fue rechazado. | `400`, `409` |
-| `GET /payments/mercadopago/return?payment_id={id}&external_reference={saleCode}&status=approved` | Retorno Mercado Pago | Parámetros de retorno del proveedor. | `302` hacia comprobante si se aprobó; checkout en otros estados. | `400`, `409` |
+| `GET /payments/mercadopago/return?payment_id={id}&external_reference={saleCode}&status=approved&receipt={receiptToken}` | Retorno Mercado Pago | Parámetros de retorno del proveedor y token privado incluido en la URL de retorno de órdenes nuevas. | `302` hacia comprobante si se aprobó; checkout en otros estados. | `400`, `401`, `409` |
 | `POST /payments/mercadopago/webhook?data.id={id}` | Webhook firmado | Notificación JSON; headers `x-signature` y `x-request-id`. | `200` tras validar firma y procesar el pago. | `400`, `409` |
 
 ## Logística, contacto y usuarios

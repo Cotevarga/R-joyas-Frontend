@@ -377,7 +377,7 @@ export function AdminSalesView() {
     }
     contactWindow.opener = null;
     try {
-      const invoice = await adminApi(`/orders/${encodeURIComponent(order.saleCode)}/invoice`);
+      const invoice = await adminApi(`/admin/orders/${encodeURIComponent(order.saleCode)}/invoice`);
       url = buildOrderWhatsAppUrl(order, invoice.buyerPhone);
       if (!url) {
         contactWindow.close();
@@ -453,7 +453,7 @@ export function AdminSalesView() {
   };
   const openReturn = async (order) => {
     try {
-      setInvoice(await adminApi(`/orders/${encodeURIComponent(order.saleCode)}/invoice`));
+      setInvoice(await adminApi(`/admin/orders/${encodeURIComponent(order.saleCode)}/invoice`));
       setSelectedOrder(order);
       setReturns({});
     } catch (requestError) { setError(requestError.message); }
@@ -522,7 +522,7 @@ export function AdminSalesView() {
             <td className="fw-semibold">{order.saleCode}</td><td>{order.buyerName}<small className="d-block text-secondary">{order.buyerEmail}</small></td>
             <td>{paymentMethodLabel(order.paymentMethod)}</td><td><span className={`badge ${order.status === 'pagada' ? 'text-bg-success' : order.status === 'pendiente_pago' || order.status === 'PAGO_REVISAR' ? 'text-bg-warning' : 'text-bg-secondary'}`}>{orderStatusLabel(order.status)}</span>{order.status === 'pendiente_pago' && order.reservationExpiresAt && <small className="d-block text-secondary">Reserva hasta {formatFechaChile(order.reservationExpiresAt)}</small>}{order.paymentReviewNote && <small className="d-block text-danger">{order.paymentReviewNote}</small>}</td>
             <td>{formatFechaChile(order.createdAt)}</td><td>{price(order.totalAmount)}</td>
-            <td className="text-nowrap"><Link className="btn btn-sm btn-outline-secondary me-1" to={`/comprobante/${encodeURIComponent(order.saleCode)}`}>Boleta</Link>
+            <td className="text-nowrap"><Link className="btn btn-sm btn-outline-secondary me-1" to={`/admin/comprobante/${encodeURIComponent(order.saleCode)}`}>Boleta</Link>
               {order.status === 'pagada' && <button className="btn btn-sm btn-outline-primary me-1" type="button" onClick={() => openReturn(order)}>Nota de crédito</button>}
               {['pendiente_pago', 'VENCIDA'].includes(order.status) && ['BANK_TRANSFER', 'WHATSAPP'].includes(order.paymentMethod) && <button className="btn btn-sm btn-success me-1" type="button" onClick={() => confirmManual(order)}>Confirmar pago</button>}
               {order.status === 'PAGO_REVISAR' && <button className="btn btn-sm btn-warning me-1" type="button" onClick={() => { setPaymentReviewOrder(order); setPaymentReviewAction(''); setPaymentReviewNote(''); }}>Resolver pago</button>}
