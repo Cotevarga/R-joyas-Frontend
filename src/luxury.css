@@ -463,9 +463,8 @@ body {
   position: sticky;
   top: 0;
   z-index: 100;
-  display: flex;
-  flex-direction: column;
-  padding: .5rem clamp(1rem, 5vw, 5rem) 0;
+  display: block;
+  padding: .5rem clamp(1rem, 5vw, 5rem);
   border-bottom: 1px solid #ece9e4;
   background: rgb(255 255 255 / 97%);
   color: #1a1a1a;
@@ -475,15 +474,30 @@ body {
 .site-navbar .container-fluid {
   display: grid;
   width: 100%;
-  grid-template-columns: auto minmax(180px, 1fr) auto;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-areas: "brand navigation" "brand utility";
   align-items: center;
-  gap: clamp(.6rem, 3vw, 3rem);
+  gap: .15rem clamp(1rem, 3vw, 3rem);
   padding: 0;
 }
 
 .site-navbar .brand-logo {
+  grid-area: brand;
   min-width: max-content;
-  padding: 12px 34px;
+  padding: 8px 24px;
+}
+
+.site-navbar .navbar-collapse {
+  grid-area: navigation;
+  width: 100%;
+}
+
+.site-navbar__utility {
+  grid-area: utility;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: clamp(.75rem, 2vw, 1.5rem);
 }
 
 .site-navbar .brand-logo__name {
@@ -508,7 +522,7 @@ body {
 
 .nav-search {
   display: flex;
-  max-width: 470px;
+  width: min(100%, 360px);
   align-items: center;
   border: 1px solid #ddd8d1;
   border-radius: 999px;
@@ -563,9 +577,9 @@ body {
 .main-navigation {
   display: flex;
   width: 100%;
-  justify-content: center;
-  gap: clamp(1rem, 3vw, 2.8rem);
-  padding: .6rem 0 .85rem;
+  justify-content: flex-end;
+  gap: clamp(.65rem, 1.5vw, 1.5rem);
+  padding: .1rem 0;
 }
 
 .main-navigation a {
@@ -615,7 +629,10 @@ body {
   width: min(1120px, 100%);
   margin: 0 auto;
   padding: clamp(2rem, 8vw, 7rem);
+  pointer-events: none;
 }
+
+.hero-copy .btn { pointer-events: auto; }
 
 .hero-copy .eyebrow {
   color: #e6d4b8;
@@ -919,10 +936,16 @@ footer { background: #f9f8f6; color: #39332e; }
 footer a { color: var(--burgundy); }
 
 @media (max-width: 800px) {
-  .site-navbar .container-fluid { grid-template-columns: 1fr auto; gap: .25rem .6rem; }
+  .site-navbar .container-fluid {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "brand account" "search search" "navigation navigation";
+    gap: .25rem .6rem;
+  }
   .site-navbar .brand-logo { justify-self: start; }
-  .nav-search { grid-column: 1 / -1; grid-row: 2; max-width: none; margin-bottom: .35rem; }
-  .nav-account { grid-column: 2; grid-row: 1; }
+  .site-navbar__utility { display: contents; }
+  .nav-search { grid-area: search; width: 100%; max-width: none; margin-bottom: .2rem; }
+  .nav-account { grid-area: account; }
+  .site-navbar .navbar-collapse { grid-area: navigation; }
   .nav-account > a:not(.nav-icon-link), .nav-account .link-btn { display: none; }
   .main-navigation { justify-content: flex-start; gap: 1.2rem; overflow-x: auto; }
   .main-navigation a { flex: 0 0 auto; font-size: .62rem; }
@@ -1348,7 +1371,7 @@ footer a { color: var(--burgundy); }
 }
 
 @media (max-width: 900px) {
-  .site-navbar .container-fluid { flex-wrap: wrap; }
+  .site-navbar .container-fluid { column-gap: 1rem; }
   .editorial-section,
   .editorial-section--dark { grid-template-columns: 1fr; }
   .editorial-mark { grid-row: 1; }
@@ -1446,7 +1469,7 @@ footer a { color: var(--burgundy); }
 
 @media (max-width: 800px) {
   .site-navbar { overflow-x: clip; }
-  .site-navbar .container-fluid { grid-template-columns: minmax(0, 1fr) auto; gap: .3rem; }
+  .site-navbar .container-fluid { gap: .25rem .6rem; }
   .site-navbar .brand-logo { min-width: 0; padding: 8px 14px; }
   .site-navbar .brand-logo__name { font-size: 21px; }
   .site-navbar .brand-logo__watermark { font-size: 52px; }

@@ -38,6 +38,17 @@ const defaultSlide = {
 
 const destination = (item) => item.buttonUrl || item.targetUrl || '';
 const hasCopy = (...values) => values.some((value) => typeof value === 'string' && value.trim());
+const categoryDestinations = [
+  { value: '/catalogo', label: 'Catálogo completo' },
+  { value: '/catalogo?categoria=Aros', label: 'Aros' },
+  { value: '/catalogo?categoria=Pulsera', label: 'Pulseras' },
+  { value: '/catalogo?categoria=Collar', label: 'Collares' },
+  { value: '/catalogo?categoria=Dijes', label: 'Dijes' }
+];
+const selectedCategoryDestination = (item) => {
+  const url = destination(item);
+  return categoryDestinations.some((option) => option.value === url) ? url : '';
+};
 
 export function HeroCarousel() {
   const [slides, setSlides] = useState([defaultSlide]);
@@ -74,14 +85,15 @@ export function HeroCarousel() {
           backgroundImage: `${itemHasCopy ? 'linear-gradient(90deg, rgb(15 14 15 / 68%), rgb(15 14 15 / 14%)), ' : ''}url("${item.imageUrl || defaultSlide.imageUrl}")`
         };
         const props = {
-          className: `hero-slide${index === active ? ' is-active' : ''}${!itemHasCopy && itemUrl ? ' hero-slide--link' : ''}`,
+          className: `hero-slide${index === active ? ' is-active' : ''}${itemUrl ? ' hero-slide--link' : ''}`,
           key: item.id || `${item.title || 'slide'}-${index}`,
           style,
-          'aria-hidden': index !== active
+          'aria-hidden': index !== active,
+          tabIndex: index === active ? 0 : -1
         };
 
-        return !itemHasCopy && itemUrl
-          ? <a {...props} href={itemUrl} aria-label={`Abrir campaña ${index + 1}`} tabIndex={index === active ? 0 : -1} />
+        return itemUrl
+          ? <a {...props} href={itemUrl} aria-label={`Abrir campaña ${index + 1}`} />
           : <div {...props} />;
       })}
       {slideHasCopy && (
@@ -342,7 +354,8 @@ export function CampaignAdmin({ type }) {
             <div className="col-md-6"><label className="form-label">URL de imagen<input className="form-control form-control-sm" required placeholder="https://... o /uploads/..." value={slide.imageUrl || ''} onChange={(event) => setSlide({ ...slide, imageUrl: event.target.value })} /></label></div>
             <div className="col-md-6"><label className="form-label">Subir imagen<input className="form-control form-control-sm" type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => upload(event, setSlide)} /></label></div>
             <div className="col-md-6"><label className="form-label">Texto del botón (opcional)<input className="form-control form-control-sm" placeholder="Texto del botón" value={slide.buttonText || ''} onChange={(event) => setSlide({ ...slide, buttonText: event.target.value })} /></label></div>
-            <div className="col-md-6"><label className="form-label">Enlace / buttonUrl (opcional)<input className="form-control form-control-sm" placeholder="/catalogo o URL" value={destination(slide)} onChange={(event) => setSlide({ ...slide, buttonUrl: event.target.value, targetUrl: event.target.value })} /></label></div>
+            <div className="col-md-6"><label className="form-label">Sección de destino<select className="form-select form-select-sm" value={selectedCategoryDestination(slide)} onChange={(event) => setSlide({ ...slide, buttonUrl: event.target.value, targetUrl: event.target.value })}><option value="">Selecciona una sección</option>{categoryDestinations.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label></div>
+            <div className="col-md-6"><label className="form-label">URL específica de producto o artículo (opcional)<input className="form-control form-control-sm" placeholder="/joyas/slug o URL externa" value={selectedCategoryDestination(slide) ? '' : destination(slide)} onChange={(event) => setSlide({ ...slide, buttonUrl: event.target.value, targetUrl: event.target.value })} /></label></div>
           </div>
           <div className="d-flex flex-wrap align-items-center gap-3">
             <div className="form-check form-switch"><input className="form-check-input" id="hero-slide-active" type="checkbox" checked={slide.active} onChange={(event) => setSlide({ ...slide, active: event.target.checked })} /><label className="form-check-label" htmlFor="hero-slide-active">Activa / Publicada</label></div>
@@ -374,7 +387,8 @@ export function CampaignAdmin({ type }) {
             <div className="col-md-6"><label className="form-label">URL de imagen<input className="form-control form-control-sm" required placeholder="https://... o /uploads/..." value={promo.imageUrl || ''} onChange={(event) => setPromo({ ...promo, imageUrl: event.target.value })} /></label></div>
             <div className="col-md-6"><label className="form-label">Subir imagen<input className="form-control form-control-sm" type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => upload(event, setPromo)} /></label></div>
             <div className="col-md-6"><label className="form-label">Texto del botón (opcional)<input className="form-control form-control-sm" placeholder="Texto del botón" value={promo.buttonText || ''} onChange={(event) => setPromo({ ...promo, buttonText: event.target.value })} /></label></div>
-            <div className="col-md-6"><label className="form-label">Enlace / buttonUrl (opcional)<input className="form-control form-control-sm" placeholder="/catalogo o URL" value={destination(promo)} onChange={(event) => setPromo({ ...promo, buttonUrl: event.target.value, targetUrl: event.target.value })} /></label></div>
+            <div className="col-md-6"><label className="form-label">Sección de destino<select className="form-select form-select-sm" value={selectedCategoryDestination(promo)} onChange={(event) => setPromo({ ...promo, buttonUrl: event.target.value, targetUrl: event.target.value })}><option value="">Selecciona una sección</option>{categoryDestinations.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label></div>
+            <div className="col-md-6"><label className="form-label">URL específica de producto o artículo (opcional)<input className="form-control form-control-sm" placeholder="/joyas/slug o URL externa" value={selectedCategoryDestination(promo) ? '' : destination(promo)} onChange={(event) => setPromo({ ...promo, buttonUrl: event.target.value, targetUrl: event.target.value })} /></label></div>
           </div>
           <div className="d-flex flex-wrap align-items-center gap-3">
             <div className="form-check form-switch"><input className="form-check-input" id="promo-active" type="checkbox" checked={promo.active} onChange={(event) => setPromo({ ...promo, active: event.target.checked })} /><label className="form-check-label" htmlFor="promo-active">Activa / Publicada</label></div>

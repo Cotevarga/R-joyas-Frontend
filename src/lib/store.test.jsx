@@ -95,6 +95,23 @@ describe('renderizado del catálogo', () => {
     fireEvent.error(image);
     await waitFor(() => expect(image.getAttribute('src')).toBe('/uploads/fotos/A001.jpeg'));
   });
+
+  it('aplica la categoría recibida en el enlace de una campaña', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => [
+        { id: 1, sku: 'A001', slug: 'aro', title: 'Argolla clásica', category: 'Aros', price: 15990, stock: 5 },
+        { id: 2, sku: 'C001', slug: 'collar', title: 'Collar de plata', category: 'Collar', price: 19990, stock: 3 }
+      ]
+    }));
+
+    render(<MemoryRouter initialEntries={['/catalogo?categoria=Aros']}><CartProvider><Catalog /></CartProvider></MemoryRouter>);
+
+    expect(await screen.findByText('Argolla clásica')).toBeTruthy();
+    expect(screen.queryByText('Collar de plata')).toBeNull();
+    expect(screen.getByRole('combobox', { name: 'Filtrar por categoría' }).value).toBe('Aros');
+  });
 });
 
 describe('carrito visible', () => {
@@ -165,9 +182,33 @@ describe('desglose de IVA visible solo en la boleta', () => {
 
       const { container } = render(<HeroCarousel />);
       const imageLink = await screen.findByRole('link', { name: 'Abrir campaña 1' });
+      await waitFor(() => expect(container.querySelector('.hero-copy')).toBeNull());
       expect(imageLink.getAttribute('href')).toBe('/catalogo');
       expect(container.querySelector('.hero-copy')).toBeNull();
       expect(container.querySelector('.hero-slide').style.backgroundImage).not.toContain('linear-gradient');
+    });
+
+    it('mantiene clickeable la imagen del hero aunque muestre título y botón', async () => {
+      vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: async () => [{
+          id: 8,
+          title: 'Nueva colección',
+          subtitle: 'Plata 925',
+          imageUrl: '/uploads/fotos/A001.jpg',
+          buttonText: 'Ver aros',
+          buttonUrl: '/catalogo?categoria=Aros'
+        }]
+      }));
+
+      const { container } = render(<HeroCarousel />);
+      expect(await screen.findByRole('heading', { name: 'Nueva colección' })).toBeTruthy();
+      const imageLink = await screen.findByRole('link', { name: 'Abrir campaña 1' });
+      expect(imageLink.getAttribute('href')).toBe('/catalogo?categoria=Aros');
+      expect(container.querySelector('.hero-copy')).toBeTruthy();
+      expect(screen.getByRole('link', { name: 'Ver aros' }).getAttribute('href')).toBe('/catalogo?categoria=Aros');
+      expect(imageLink.style.backgroundImage).toContain('linear-gradient');
     });
 
     it('muestra los pop-ups activos secuencialmente y recuerda cada cierre por ID', async () => {
@@ -256,6 +297,21 @@ describe('identidad y acceso Google', () => {
       expect(screen.getByRole('link', { name: 'Ventanas flotantes' }).getAttribute('href')).toBe('/admin/promo-modal');
       expect(screen.getByPlaceholderText('Título editorial').required).toBe(false);
       expect(screen.getByPlaceholderText('https://... o /uploads/...').required).toBe(true);
+    });
+
+    it('permite elegir una categoría como destino del banner', () => {
+      vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: async () => []
+      }));
+
+      render(<MemoryRouter><CampaignAdmin type="hero" /></MemoryRouter>);
+
+      fireEvent.change(screen.getByRole('combobox', { name: 'Sección de destino' }), {
+        target: { value: '/catalogo?categoria=Pulsera' }
+      });
+      expect(screen.getByRole('combobox', { name: 'Sección de destino' }).value).toBe('/catalogo?categoria=Pulsera');
     });
 
     describe('administración editorial', () => {
