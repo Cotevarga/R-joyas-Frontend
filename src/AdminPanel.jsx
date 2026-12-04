@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
+import BrandLogo from './BrandLogo.jsx';
 
 const API = import.meta.env.VITE_API_BASE_URL || '/api/v1';
 
@@ -273,6 +274,7 @@ export function AdminSalesView() {
 
   return (
     <main className="admin-page container-fluid">
+      <div className="print-branding"><BrandLogo variant="dark"/></div>
       <div className="admin-page-heading"><div><span className="text-secondary small">OPERACIÓN</span><h1>Ventas, Boletas y Notas de Crédito</h1></div></div>
       <Notice error={error} success={notice} />
       <section className="card admin-card mb-4">

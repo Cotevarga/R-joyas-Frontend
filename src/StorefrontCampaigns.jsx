@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 
 const API = import.meta.env.VITE_API_BASE_URL || '/api/v1';
 
@@ -322,6 +323,14 @@ export function CampaignAdmin({ type }) {
           </button>
         )}
       </div>
+      <nav className="nav nav-pills campaign-admin__tabs" aria-label="Administrar banners y ventanas flotantes">
+        <Link className={`nav-link${isHero ? ' active' : ''}`} aria-current={isHero ? 'page' : undefined} to="/admin/hero-slides">
+          Carrusel de banners
+        </Link>
+        <Link className={`nav-link${!isHero ? ' active' : ''}`} aria-current={!isHero ? 'page' : undefined} to="/admin/promo-modal">
+          Ventanas flotantes
+        </Link>
+      </nav>
       {error && <div className="alert alert-danger" role="alert">{error}</div>}
       {notice && <div className="alert alert-success" role="status">{notice}</div>}
       {isHero ? <>

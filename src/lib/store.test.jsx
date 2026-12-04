@@ -6,8 +6,8 @@ import { CartPage, CartProvider, Catalog, Checkout, ReceiptPage } from '../App.j
 import BrandLogo from '../BrandLogo.jsx';
 import GoogleAuthOption from '../GoogleAuthOption.jsx';
 import { calculateCartTotal, cartItemKey, effectiveProductPrice, isValidChileanRut, resolveProductImage } from './store.js';
-import { AboutPage, BlogPage } from '../Editorial.jsx';
-import { HeroCarousel, PromoModal } from '../StorefrontCampaigns.jsx';
+import { AboutPage, AdminBlogPage, BlogPage } from '../Editorial.jsx';
+import { CampaignAdmin, HeroCarousel, PromoModal } from '../StorefrontCampaigns.jsx';
 
 afterEach(() => {
   cleanup();
@@ -228,6 +228,7 @@ describe('desglose de IVA visible solo en la boleta', () => {
     );
     expect(await screen.findByText('Neto: $4.118')).toBeTruthy();
     expect(screen.getByText('IVA (19%): $782')).toBeTruthy();
+    expect(document.querySelector('.receipt > .brand-logo--dark')).toBeTruthy();
   });
 });
 
@@ -240,6 +241,36 @@ describe('identidad y acceso Google', () => {
     expect(screen.getByText('Joyas de Plata')).toBeTruthy();
     expect(screen.getByText('Plata 925 • Rodrigo González')).toBeTruthy();
     expect(logo.querySelector('img')).toBeNull();
+  });
+
+  describe('administración de campañas', () => {
+    it('ofrece acceso a banners y ventanas flotantes, con título opcional e imagen obligatoria', () => {
+      vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: async () => []
+      }));
+
+      render(<MemoryRouter><CampaignAdmin type="hero" /></MemoryRouter>);
+
+      expect(screen.getByRole('link', { name: 'Ventanas flotantes' }).getAttribute('href')).toBe('/admin/promo-modal');
+      expect(screen.getByPlaceholderText('Título editorial').required).toBe(false);
+      expect(screen.getByPlaceholderText('https://... o /uploads/...').required).toBe(true);
+    });
+
+    describe('administración editorial', () => {
+      it('permite navegar entre la gestión del blog y Quiénes Somos', () => {
+        vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+          ok: true,
+          status: 200,
+          json: async () => ({})
+        }));
+
+        render(<MemoryRouter><AdminBlogPage /></MemoryRouter>);
+        expect(screen.getByRole('link', { name: 'Blog' }).getAttribute('href')).toBe('/admin/blog');
+        expect(screen.getByRole('link', { name: 'Quiénes Somos' }).getAttribute('href')).toBe('/admin/quienes-somos');
+      });
+    });
   });
 
   it('renders the full brand layers and offers a configuration fallback without a client ID', () => {

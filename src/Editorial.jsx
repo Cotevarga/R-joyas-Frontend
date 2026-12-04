@@ -31,6 +31,19 @@ function PageError({ error }) {
   return error ? <div className="alert" role="alert">{error}</div> : null;
 }
 
+function EditorialAdminTabs({ active }) {
+  return (
+    <nav className="nav nav-pills editorial-admin__tabs" aria-label="Administrar contenido editorial">
+      <Link className={`nav-link${active === 'blog' ? ' active' : ''}`} aria-current={active === 'blog' ? 'page' : undefined} to="/admin/blog">
+        Blog
+      </Link>
+      <Link className={`nav-link${active === 'about' ? ' active' : ''}`} aria-current={active === 'about' ? 'page' : undefined} to="/admin/quienes-somos">
+        Quiénes Somos
+      </Link>
+    </nav>
+  );
+}
+
 function ArticleContent({ content }) {
   return content.split(/\n{2,}/).filter(Boolean).map((block, index) => {
     const [firstLine, ...rest] = block.split('\n');
@@ -223,6 +236,7 @@ export function AdminAboutPage() {
   return (
     <main className="admin editorial-admin">
       <h1>Editar Quiénes Somos</h1>
+      <EditorialAdminTabs active="about" />
       <PageError error={error} />
       {notice && <div className="success" role="status">{notice}</div>}
       <form className="admin-form" onSubmit={save}>
@@ -312,6 +326,7 @@ export function AdminBlogPage() {
   return (
     <main className="admin editorial-admin">
       <h1>Gestión del Blog</h1>
+      <EditorialAdminTabs active="blog" />
       <PageError error={error} />
       {notice && <div className="success" role="status">{notice}</div>}
       <form className="admin-form" onSubmit={save}>
