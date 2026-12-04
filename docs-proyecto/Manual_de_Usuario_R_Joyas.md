@@ -57,7 +57,7 @@ Inicia sesión con una cuenta cuyo rol sea `ADMIN`. El panel no se muestra a cli
 ### Administrar banners y ventanas promocionales
 1. En el panel, abre **Banners y Ventanas Flotantes** y elige la pestaña **Carrusel de banners** o **Ventanas flotantes**.
 2. Crea una campaña o selecciona **Editar** en una existente. Sube una imagen o indica su URL; la imagen es el único contenido obligatorio.
-3. El título, subtítulo, descripción y texto del botón son opcionales. Si título y subtítulo están vacíos, la tienda muestra la imagen sin caja de texto ni degradado.
+3. El título, subtítulo, descripción y texto del botón son opcionales. Si título y subtítulo están vacíos, la tienda muestra la imagen sin caja de texto ni degradado. En celulares, los banners y las imágenes de las ventanas se ajustan conservando sus proporciones para evitar recortes.
 4. En **Sección de destino**, selecciona el catálogo completo o una categoría: Aros, Pulseras, Collares o Dijes. Para un producto o artículo específico, usa **URL específica de producto o artículo**, por ejemplo `/joyas/slug`.
 5. Si la campaña tiene destino, al hacer clic en la imagen se abre ese enlace. El botón solo aparece cuando tiene texto y un destino configurado.
 6. Activa **Activa / Publicada** para mostrar la campaña. Las ventanas flotantes se administran individualmente y al cerrar una ventana no vuelve a mostrarse durante esa sesión del navegador.

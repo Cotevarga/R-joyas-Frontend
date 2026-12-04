@@ -85,16 +85,16 @@ export function HeroCarousel() {
           backgroundImage: `${itemHasCopy ? 'linear-gradient(90deg, rgb(15 14 15 / 68%), rgb(15 14 15 / 14%)), ' : ''}url("${item.imageUrl || defaultSlide.imageUrl}")`
         };
         const props = {
-          className: `hero-slide${index === active ? ' is-active' : ''}${itemUrl ? ' hero-slide--link' : ''}`,
-          key: item.id || `${item.title || 'slide'}-${index}`,
+          className: `hero-slide${index === active ? ' is-active' : ''}${itemUrl ? ' hero-slide--link' : ''}${itemHasCopy ? ' hero-slide--copy' : ''}`,
           style,
           'aria-hidden': index !== active,
           tabIndex: index === active ? 0 : -1
         };
 
+        const image = <img className="hero-slide__image" src={item.imageUrl || defaultSlide.imageUrl} alt="" />;
         return itemUrl
-          ? <a {...props} href={itemUrl} aria-label={`Abrir campaña ${index + 1}`} />
-          : <div {...props} />;
+          ? <a {...props} key={item.id || `${item.title || 'slide'}-${index}`} href={itemUrl} aria-label={`Abrir campaña ${index + 1}`}>{image}</a>
+          : <div {...props} key={item.id || `${item.title || 'slide'}-${index}`}>{image}</div>;
       })}
       {slideHasCopy && (
         <div className="hero-copy" key={slide.id || slide.title || active}>

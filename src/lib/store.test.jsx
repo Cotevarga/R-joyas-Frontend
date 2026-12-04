@@ -207,6 +207,7 @@ describe('desglose de IVA visible solo en la boleta', () => {
       const imageLink = await screen.findByRole('link', { name: 'Abrir campaña 1' });
       expect(imageLink.getAttribute('href')).toBe('/catalogo?categoria=Aros');
       expect(container.querySelector('.hero-copy')).toBeTruthy();
+      expect(container.querySelector('.hero-slide__image').getAttribute('src')).toBe('/uploads/fotos/A001.jpg');
       expect(screen.getByRole('link', { name: 'Ver aros' }).getAttribute('href')).toBe('/catalogo?categoria=Aros');
       expect(imageLink.style.backgroundImage).toContain('linear-gradient');
     });

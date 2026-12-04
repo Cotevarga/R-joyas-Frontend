@@ -616,6 +616,8 @@ body {
   transition: opacity .8s ease, transform 5.2s ease;
 }
 
+.hero-slide__image { display: none; }
+
 .hero-slide.is-active {
   opacity: 1;
   transform: scale(1.08);
@@ -958,12 +960,58 @@ footer a { color: var(--burgundy); }
 
 @media (max-width: 560px) {
   .main-navigation { padding: .55rem 0 .75rem; }
-  .hero.hero-carousel { min-height: 430px; }
+  .hero.hero-carousel { display: block; min-height: 0; height: auto; padding: 0; }
+  .hero-slide,
+  .hero-slide.is-active {
+    position: relative;
+    inset: auto;
+    display: none;
+    width: 100%;
+    height: auto;
+    min-height: 0;
+    background: none !important;
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+  .hero-slide.is-active { display: block; }
+  .hero-slide__image { display: block; width: 100%; height: auto; object-fit: contain; }
+  .hero-slide--copy::before {
+    position: absolute;
+    z-index: 1;
+    inset: 0;
+    background: linear-gradient(90deg, rgb(15 14 15 / 68%), rgb(15 14 15 / 14%));
+    content: "";
+    pointer-events: none;
+  }
+  .hero-copy {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    width: 100%;
+    margin: 0;
+    padding: 1rem 2.8rem;
+    z-index: 2;
+  }
+  .hero-copy h1 { margin-bottom: .45rem; font-size: clamp(1.25rem, 7vw, 2rem); }
+  .hero-copy p { margin-bottom: .65rem; font-size: clamp(.78rem, 3.8vw, 1rem); }
+  .hero-copy .btn { min-height: 36px; padding: .45rem .75rem; font-size: .72rem; }
   .hero-arrow { width: 34px; height: 34px; font-size: 1.4rem; }
   .hero-arrow--previous { left: .65rem; }
   .hero-arrow--next { right: .65rem; }
   .promo-modal { grid-template-columns: 1fr; border-radius: 18px; }
-  .promo-modal > img { min-height: 190px; max-height: 220px; }
+  .promo-modal > img,
+  .promo-modal__image-link img {
+    width: 100%;
+    height: auto;
+    min-height: 0;
+    max-height: 78vh;
+    max-height: 78dvh;
+    object-fit: contain;
+  }
+  .promo-modal--image-only .promo-modal__image-link img { max-height: 82vh; max-height: 82dvh; aspect-ratio: auto; }
   .promo-modal__copy { padding: 1.4rem; }
   .filters.sticky-filter-bar { gap: .45rem; }
   .sticky-filter-bar .catalog-search { flex-basis: 55%; }
