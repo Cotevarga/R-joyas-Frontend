@@ -8,6 +8,7 @@ import { CampaignAdmin, HeroCarousel, PromoModal } from './StorefrontCampaigns.j
 import { AdminDashboardView, AdminSalesView, PaymentMethodsAdminView } from './AdminPanel.jsx';
 import { chileToday, formatFechaChile } from './lib/dates.js';
 import { downloadAdminReport } from './lib/adminReports.js';
+import { CreditNotesPrintTotals, SalesPrintTotals } from './ReportPrintTotals.jsx';
 import ConfirmDeleteDialog from './ConfirmDeleteDialog.jsx';
 
 const API=import.meta.env.VITE_API_BASE_URL || '/api/v1';
@@ -342,7 +343,7 @@ function AdminMessages(){
  </main>;
 }
 
-function AdminReports(){
+export function AdminReports(){
  const [range,setRange]=useState('all'),[dates,setDates]=useState({from:'',to:''}),[error,setError]=useState('');
  const [report,setReport]=useState({orders:[],notes:[],users:[],products:[],messages:[]}),[profitability,setProfitability]=useState(null),[activeTab,setActiveTab]=useState('sales'),[printReport,setPrintReport]=useState('');
  useEffect(()=>{Promise.all([api('/admin/orders'),api('/admin/credit-notes'),api('/admin/users'),api('/admin/products'),api('/admin/contact-messages')]).then(([orders,notes,users,products,messages])=>setReport({orders,notes,users,products,messages})).catch(err=>setError(err.message));},[]);
@@ -376,6 +377,7 @@ function AdminReports(){
     {sales.map(item=><tr key={item.saleCode}><td>{item.saleCode}</td><td>{item.buyerName} · {item.buyerEmail}</td><td>{item.paymentMethod||'—'}</td><td>{String(item.status||'').replaceAll('_',' ')}</td><td>{formatFechaChile(item.createdAt)}</td><td>{money(item.totalAmount)}</td></tr>)}
     {sales.length===0&&<tr><td colSpan="6" className="text-center">No hay ventas para este período.</td></tr>}
    </tbody></table></div>
+   <SalesPrintTotals sales={sales} formatMoney={money}/>
   </section>
   <section className={`admin-orders report-section${activeTab==='credit-notes'?'':' report-tab-inactive'}`} data-report="credit-notes">
    <div className="admin-actions"><h2>Notas de crédito</h2>{reportActions('credit-notes')}</div>
@@ -383,14 +385,15 @@ function AdminReports(){
     {notes.map(item=><tr key={item.code}><td>{item.code}</td><td>{item.saleCode}</td><td>{item.buyerName||'—'}</td><td>{item.reason}</td><td>{formatFechaChile(item.createdAt)}</td><td>{money(item.amount)}</td></tr>)}
     {notes.length===0&&<tr><td colSpan="6" className="text-center">No hay notas de crédito para este período.</td></tr>}
    </tbody></table></div>
+   <CreditNotesPrintTotals notes={notes} formatMoney={money}/>
   </section>
   <section className={`admin-orders report-section${activeTab==='profitability'?'':' report-tab-inactive'}`} data-report="profitability">
    <div className="admin-actions"><h2>Rentabilidad por producto vendido</h2>{reportActions('profitability')}</div>
    <section className="kpis report-financial-kpis"><article><span>Unidades vendidas</span><strong>{profitability?.unitsSold||0}</strong></article><article><span>Ingreso total</span><strong>{money(profitability?.incomeTotal)}</strong></article><article><span>Costo total</span><strong>{money(profitability?.costTotal)}</strong></article><article><span>Ganancia neta · Margen</span><strong>{money(profitability?.netProfit)} · {Number(profitability?.marginPercent||0).toFixed(2)}%</strong></article></section>
    <div className="table-responsive"><table className="table table-sm table-hover align-middle"><thead><tr><th>SKU</th><th>Producto</th><th>Unidades</th><th>Ingreso total</th><th>Costo total</th><th>Ganancia neta</th><th>Margen</th><th>Costo</th></tr></thead><tbody>{(profitability?.products||[]).map((item,index)=><tr key={`${item.sku}-${index}`}><td>{item.sku}</td><td>{item.title}</td><td>{item.unitsSold}</td><td>{money(item.incomeTotal)}</td><td>{money(item.costTotal)}</td><td>{money(item.netProfit)}</td><td>{Number(item.marginPercent||0).toFixed(2)}%</td><td>{item.costMissing?'No registrado (considerado $0)':'Registrado'}</td></tr>)}{!profitability?.products?.length&&<tr><td colSpan="8" className="text-center">{profitability?'No hay productos vendidos para este período.':'Cargando rentabilidad…'}</td></tr>}</tbody></table></div>
   </section>
-  <section className="admin-orders report-section" data-report="users"><div className="admin-actions"><h2>Clientes y usuarios</h2>{reportActions('users')}</div><div className="table-responsive"><table className="table table-sm table-hover align-middle"><thead><tr><th>Nombre</th><th>Correo</th><th>Rol</th><th>RUT</th><th>Teléfono</th><th>Proveedor</th></tr></thead><tbody>{users.map(item=><tr key={item.id}><td>{item.name}</td><td>{item.email}</td><td>{item.role}</td><td>{item.rut}</td><td>{item.phone}</td><td>{item.authProvider}</td></tr>)}</tbody></table></div></section>
-  <section className="admin-orders report-section" data-report="catalog"><div className="admin-actions"><h2>Catálogo e inventario actual</h2>{reportActions('catalog')}</div><div className="table-responsive"><table className="table table-sm table-hover align-middle"><thead><tr><th>SKU</th><th>Producto</th><th>Stock</th><th>Costo</th><th>Precio</th><th>Valorización costo</th></tr></thead><tbody>{report.products.map(item=><tr key={item.id}><td>{item.sku}</td><td>{item.title}</td><td>{item.stock}</td><td>{money(item.costPrice)}</td><td>{money(item.price)}</td><td>{money(Number(item.costPrice||0)*Number(item.stock||0))}</td></tr>)}</tbody></table></div></section>
+  <section className="admin-orders report-section" data-report="users"><div className="admin-actions"><h2>Clientes y usuarios</h2>{reportActions('users')}</div><div className="table-responsive"><table className="table table-sm table-hover align-middle"><thead><tr><th>Nombre</th><th>Correo</th><th>Rol</th><th>RUT</th><th>Teléfono</th><th>Proveedor</th></tr></thead><tbody>{users.map(item=><tr key={item.id}><td>{item.name}</td><td>{item.email}</td><td>{item.role}</td><td>{item.rut}</td><td>{item.phone}</td><td>{item.authProvider}</td></tr>)}</tbody></table></div><div className="report-print-totals"><strong>Total de usuarios registrados: {users.length}</strong></div></section>
+  <section className="admin-orders report-section" data-report="catalog"><div className="admin-actions"><h2>Catálogo e inventario actual</h2>{reportActions('catalog')}</div><div className="table-responsive"><table className="table table-sm table-hover align-middle"><thead><tr><th>SKU</th><th>Producto</th><th>Stock</th><th>Costo</th><th>Precio</th><th>Valorización costo</th></tr></thead><tbody>{report.products.map(item=><tr key={item.id}><td>{item.sku}</td><td>{item.title}</td><td>{item.stock}</td><td>{money(item.costPrice)}</td><td>{money(item.price)}</td><td>{money(Number(item.costPrice||0)*Number(item.stock||0))}</td></tr>)}</tbody></table></div><div className="report-print-totals"><strong>Resumen del inventario actual</strong><div>Total de productos: {report.products.length}</div><div>Total de unidades en stock: {report.products.reduce((sum,item)=>sum+Number(item.stock||0),0)}</div><div>Valorización del inventario al costo: {money(report.products.reduce((sum,item)=>sum+Number(item.costPrice||0)*Number(item.stock||0),0))}</div><div>Productos sin costo registrado: {report.products.filter(item=>item.costPrice==null).length}</div></div></section>
   <section className="admin-orders report-section" data-report="messages"><div className="admin-actions"><h2>Mensajes y reclamos</h2>{reportActions('messages')}</div><div className="table-responsive"><table className="table table-sm table-hover align-middle"><thead><tr><th>Fecha</th><th>Tipo</th><th>Cliente</th><th>Estado</th><th>Mensaje</th></tr></thead><tbody>{messages.map(item=><tr key={item.id}><td>{formatFechaChile(item.createdAt)}</td><td>{item.type}</td><td>{item.name} · {item.email}</td><td>{item.status}</td><td>{item.message}</td></tr>)}</tbody></table></div></section>
  </main>;
 }

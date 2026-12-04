@@ -84,6 +84,11 @@ describe('admin point of sale', () => {
     expect(salesSection.textContent).not.toContain('NC-1');
     expect(notesSection.textContent).toContain('NC-1');
     expect(notesSection.textContent).not.toContain('Cliente mostrador');
+    expect(salesSection.querySelector('.report-print-totals').textContent).toContain('Total de ventas: 1');
+    expect(notesSection.querySelector('.report-print-totals').textContent).toContain('Total de notas de crédito: 1');
+    fireEvent.change(screen.getByLabelText('Estado'), { target: { value: 'CANCELADA' } });
+    expect(salesSection.querySelector('.report-print-totals').textContent).toContain('Total de ventas: 0');
+    expect(notesSection.querySelector('.report-print-totals').textContent).toContain('Total de notas de crédito: 1');
     expect(within(salesSection).getByRole('button', { name: 'Imprimir ventas' })).toBeTruthy();
     expect(within(notesSection).getByRole('button', { name: 'Imprimir notas' })).toBeTruthy();
   });

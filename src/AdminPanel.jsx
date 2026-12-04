@@ -5,6 +5,7 @@ import ConfirmDeleteDialog from './ConfirmDeleteDialog.jsx';
 import { formatFechaChile } from './lib/dates.js';
 import { buildOrderWhatsAppUrl } from './lib/whatsapp.js';
 import { downloadAdminReport } from './lib/adminReports.js';
+import { CreditNotesPrintTotals, SalesPrintTotals } from './ReportPrintTotals.jsx';
 
 const API = import.meta.env.VITE_API_BASE_URL || '/api/v1';
 
@@ -530,6 +531,7 @@ export function AdminSalesView() {
             </td>
           </tr>)}          </tbody>
         </table></div>
+        <SalesPrintTotals sales={filtered} formatMoney={price} />
       </section>
       <section className="card admin-card sales-print-report" data-sales-print="credit-notes">
         <div className="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
@@ -540,6 +542,7 @@ export function AdminSalesView() {
           </div>
         </div>
         <div className="table-responsive"><table className="table table-sm table-hover align-middle mb-0"><thead><tr><th>Código NC</th><th>Venta</th><th>Cliente</th><th>Motivo</th><th>Fecha</th><th>Total</th><th>Documento</th></tr></thead><tbody>{filteredNotes.map((note) => <tr key={note.code}><td>{note.code}</td><td>{note.saleCode}</td><td>{note.buyerName || '—'}</td><td>{note.reason}</td><td>{formatFechaChile(note.createdAt)}</td><td>{price(note.amount)}</td><td><Link className="no-print" to={`/admin/notas-credito/${encodeURIComponent(note.code)}`}>Ver documento</Link></td></tr>)}{filteredNotes.length === 0 && <tr><td colSpan="7" className="text-center">No hay notas de crédito para este período.</td></tr>}</tbody></table></div>
+        <CreditNotesPrintTotals notes={filteredNotes} formatMoney={price} />
       </section>
       <ConfirmDeleteDialog title="Cancelar pedido" confirmText="Sí, cancelar pedido" warning="El pedido quedará cancelado y no podrá confirmarse como pagado." itemName={`pedido ${pendingCancel?.saleCode}`} open={Boolean(pendingCancel)} onCancel={() => setPendingCancel(null)} onConfirm={async () => { await cancel(pendingCancel); setPendingCancel(null); }} />
       {invoice && selectedOrder && <div className="admin-modal-backdrop" role="presentation"><section className="admin-product-modal card" role="dialog" aria-modal="true" aria-labelledby="credit-note-title">
