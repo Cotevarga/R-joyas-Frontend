@@ -3,6 +3,8 @@ import { Link } from 'react-router-dom';
 import BrandLogo from './BrandLogo.jsx';
 import ConfirmDeleteDialog from './ConfirmDeleteDialog.jsx';
 import { formatFechaChile } from './lib/dates.js';
+import { buildOrderWhatsAppUrl } from './lib/whatsapp.js';
+import { downloadAdminReport } from './lib/adminReports.js';
 
 const API = import.meta.env.VITE_API_BASE_URL || '/api/v1';
 
@@ -39,14 +41,6 @@ function price(value) {
 function payableProductPrice(product) {
   const discount = Number(product?.discountPercent || 0);
   return Math.round(Number(product?.price || 0) * (100 - discount) / 100);
-}
-
-function orderWhatsAppUrl(order) {
-  let phone = String(order.buyerPhone || '').replace(/\D/g, '').replace(/^00/, '');
-  if (phone.startsWith('0')) phone = phone.slice(1);
-  if (!phone.startsWith('56') && (phone.length === 8 || phone.length === 9)) phone = `56${phone}`;
-  const message = `Hola ${order.buyerName || 'cliente'}, te escribimos de R Joyas de Plata por tu pedido ${order.saleCode} por ${price(order.totalAmount)}. ¿En qué podemos ayudarte?`;
-  return `https://wa.me/${phone}?text=${encodeURIComponent(message)}`;
 }
 
 function isWhatsAppOrder(order) {
@@ -311,6 +305,8 @@ export function AdminSalesView() {
   const [paymentReviewOrder, setPaymentReviewOrder] = useState(null);
   const [paymentReviewNote, setPaymentReviewNote] = useState('');
   const [paymentReviewAction, setPaymentReviewAction] = useState('');
+  const [printSection, setPrintSection] = useState('');
+  const [exportingSection, setExportingSection] = useState('');
 
   const load = async () => {
     const [sales, creditNotes, catalog] = await Promise.all([
@@ -326,6 +322,30 @@ export function AdminSalesView() {
     const date = String(order.createdAt || '').slice(0, 10);
     return (!status || order.status === status) && (!dates.from || date >= dates.from) && (!dates.to || date <= dates.to);
   });
+  const filteredNotes = notes.filter((note) => {
+    const date = String(note.createdAt || '').slice(0, 10);
+    return (!dates.from || date >= dates.from) && (!dates.to || date <= dates.to);
+  });
+  const printReport = (section) => {
+    setPrintSection(section);
+    window.setTimeout(() => window.print(), 0);
+  };
+  const exportReport = async (section) => {
+    setError('');
+    setExportingSection(section);
+    try {
+      await downloadAdminReport({ ...dates, section, status: section === 'sales' ? status : '' });
+    } catch (exportError) {
+      setError(exportError.message);
+    } finally {
+      setExportingSection('');
+    }
+  };
+  useEffect(() => {
+    const clearPrintMode = () => setPrintSection('');
+    window.addEventListener('afterprint', clearPrintMode);
+    return () => window.removeEventListener('afterprint', clearPrintMode);
+  }, []);
   const cancel = async (order) => {
     try {
       await adminApi(`/admin/orders/${encodeURIComponent(order.saleCode)}/cancel`, { method: 'PATCH' });
@@ -340,6 +360,34 @@ export function AdminSalesView() {
         : `Pago manual de ${order.saleCode} confirmado.`);
       await load();
     } catch (requestError) { setError(requestError.message); }
+  };
+  const contactOrderByWhatsApp = async (order) => {
+    setError('');
+    let url = buildOrderWhatsAppUrl(order);
+    if (url) {
+      window.open(url, '_blank', 'noopener,noreferrer');
+      return;
+    }
+
+    const contactWindow = window.open('about:blank', '_blank');
+    if (!contactWindow) {
+      setError('No se pudo abrir WhatsApp. Permite ventanas emergentes e inténtalo nuevamente.');
+      return;
+    }
+    contactWindow.opener = null;
+    try {
+      const invoice = await adminApi(`/orders/${encodeURIComponent(order.saleCode)}/invoice`);
+      url = buildOrderWhatsAppUrl(order, invoice.buyerPhone);
+      if (!url) {
+        contactWindow.close();
+        setError('Este pedido no tiene un teléfono de cliente válido para WhatsApp.');
+        return;
+      }
+      contactWindow.location.href = url;
+    } catch (contactError) {
+      contactWindow.close();
+      setError(`No se pudo obtener el teléfono del cliente: ${contactError.message}`);
+    }
   };
   const addPosItem = (event) => {
     event.preventDefault();
@@ -427,16 +475,15 @@ export function AdminSalesView() {
   };
 
   return (
-    <main className="admin-page container-fluid">
+    <main className={`admin-page container-fluid sales-print-page${printSection ? ` sales-print-page--${printSection}` : ''}`}>
       <div className="print-branding"><BrandLogo variant="dark"/></div>
-      <div className="admin-page-heading"><div><span className="text-secondary small">OPERACIÓN</span><h1>Ventas, Boletas y Notas de Crédito</h1></div></div>
-      <Notice error={error} success={notice} />
-      <section className="card admin-card mb-4">
+      <div className="admin-page-heading no-print"><div><span className="text-secondary small">OPERACIÓN</span><h1>Ventas, Boletas y Notas de Crédito</h1></div></div>
+      <div className="no-print"><Notice error={error} success={notice} /></div>
+      <section className="card admin-card mb-4 no-print">
         <div className="card-header d-flex flex-wrap gap-2 align-items-end">
           <label className="admin-filter">Estado<select className="form-select form-select-sm" value={status} onChange={(event) => setStatus(event.target.value)}><option value="">Todos</option><option value="pagada">Pagada</option><option value="pendiente_pago">Pendiente</option><option value="PAGO_REVISAR">Pago en revisión</option><option value="VENCIDA">Reserva vencida</option><option value="CANCELADA">Cancelada</option></select></label>
           <label className="admin-filter">Desde<input className="form-control form-control-sm" type="date" value={dates.from} onChange={(event) => setDates({ ...dates, from: event.target.value })} /></label>
           <label className="admin-filter">Hasta<input className="form-control form-control-sm" type="date" value={dates.to} onChange={(event) => setDates({ ...dates, to: event.target.value })} /></label>
-          <button className="btn btn-sm btn-outline-primary ms-auto" type="button" onClick={() => window.print()}><i className="bi bi-printer me-1" />Imprimir</button>
         </div>
         <div className="border-bottom p-3">
           <h2 className="h5">Punto de venta (POS)</h2>
@@ -459,6 +506,15 @@ export function AdminSalesView() {
             })}</tbody></table><button className="btn btn-success btn-sm" disabled={posBusy}>{posBusy ? 'Registrando…' : 'Registrar venta y descontar stock'}</button></div>}
           </form>
         </div>
+      </section>
+      <section className="card admin-card mb-4 sales-print-report" data-sales-print="sales">
+        <div className="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+          <div><h2 className="h5 mb-0">Ventas</h2><small className="text-secondary">{filtered.length} registros en el período seleccionado</small></div>
+          <div className="d-flex gap-2 no-print">
+            <button className="btn btn-outline-secondary btn-sm" type="button" onClick={() => printReport('sales')}><i className="bi bi-printer me-1" />Imprimir ventas</button>
+            <button className="btn btn-primary btn-sm" type="button" disabled={Boolean(exportingSection)} onClick={() => exportReport('sales')}>{exportingSection === 'sales' ? 'Exportando…' : 'Exportar Excel'}</button>
+          </div>
+        </div>
         <div className="table-responsive"><table className="table table-sm table-hover align-middle mb-0">
           <thead><tr><th>Venta</th><th>Cliente</th><th>Medio de pago</th><th>Estado</th><th>Fecha</th><th>Total</th><th>Acciones</th></tr></thead>
           <tbody>{filtered.map((order) => <tr key={order.saleCode}>
@@ -469,13 +525,22 @@ export function AdminSalesView() {
               {order.status === 'pagada' && <button className="btn btn-sm btn-outline-primary me-1" type="button" onClick={() => openReturn(order)}>Nota de crédito</button>}
               {['pendiente_pago', 'VENCIDA'].includes(order.status) && ['BANK_TRANSFER', 'WHATSAPP'].includes(order.paymentMethod) && <button className="btn btn-sm btn-success me-1" type="button" onClick={() => confirmManual(order)}>Confirmar pago</button>}
               {order.status === 'PAGO_REVISAR' && <button className="btn btn-sm btn-warning me-1" type="button" onClick={() => { setPaymentReviewOrder(order); setPaymentReviewAction(''); setPaymentReviewNote(''); }}>Resolver pago</button>}
-              {isWhatsAppOrder(order) && <a className="btn btn-success btn-sm me-1" href={orderWhatsAppUrl(order)} target="_blank" rel="noreferrer"><i className="bi bi-whatsapp me-1" />Hablar por WhatsApp</a>}
+              {isWhatsAppOrder(order) && <button className="btn btn-success btn-sm me-1" type="button" onClick={() => contactOrderByWhatsApp(order)}><i className="bi bi-whatsapp me-1" />Hablar por WhatsApp</button>}
               {order.status === 'pendiente_pago' && <button className="btn btn-sm btn-outline-danger" type="button" onClick={() => setPendingCancel(order)}>Cancelar</button>}
             </td>
-          </tr>)}</tbody>
+          </tr>)}          </tbody>
         </table></div>
       </section>
-      <section className="card admin-card"><div className="card-header"><h2 className="h5 mb-0">Notas de crédito</h2></div><div className="table-responsive"><table className="table table-sm table-hover align-middle mb-0"><thead><tr><th>Código</th><th>Venta</th><th>Motivo</th><th>Fecha</th><th>Total</th><th>Documento</th></tr></thead><tbody>{notes.map((note) => <tr key={note.code}><td>{note.code}</td><td>{note.saleCode}</td><td>{note.reason}</td><td>{formatFechaChile(note.createdAt)}</td><td>{price(note.amount)}</td><td><Link to={`/admin/notas-credito/${encodeURIComponent(note.code)}`}>Ver documento</Link></td></tr>)}</tbody></table></div></section>
+      <section className="card admin-card sales-print-report" data-sales-print="credit-notes">
+        <div className="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+          <div><h2 className="h5 mb-0">Notas de crédito</h2><small className="text-secondary">{filteredNotes.length} registros en el período seleccionado</small></div>
+          <div className="d-flex gap-2 no-print">
+            <button className="btn btn-outline-secondary btn-sm" type="button" onClick={() => printReport('credit-notes')}><i className="bi bi-printer me-1" />Imprimir notas</button>
+            <button className="btn btn-primary btn-sm" type="button" disabled={Boolean(exportingSection)} onClick={() => exportReport('credit-notes')}>{exportingSection === 'credit-notes' ? 'Exportando…' : 'Exportar Excel'}</button>
+          </div>
+        </div>
+        <div className="table-responsive"><table className="table table-sm table-hover align-middle mb-0"><thead><tr><th>Código NC</th><th>Venta</th><th>Cliente</th><th>Motivo</th><th>Fecha</th><th>Total</th><th>Documento</th></tr></thead><tbody>{filteredNotes.map((note) => <tr key={note.code}><td>{note.code}</td><td>{note.saleCode}</td><td>{note.buyerName || '—'}</td><td>{note.reason}</td><td>{formatFechaChile(note.createdAt)}</td><td>{price(note.amount)}</td><td><Link className="no-print" to={`/admin/notas-credito/${encodeURIComponent(note.code)}`}>Ver documento</Link></td></tr>)}{filteredNotes.length === 0 && <tr><td colSpan="7" className="text-center">No hay notas de crédito para este período.</td></tr>}</tbody></table></div>
+      </section>
       <ConfirmDeleteDialog title="Cancelar pedido" confirmText="Sí, cancelar pedido" warning="El pedido quedará cancelado y no podrá confirmarse como pagado." itemName={`pedido ${pendingCancel?.saleCode}`} open={Boolean(pendingCancel)} onCancel={() => setPendingCancel(null)} onConfirm={async () => { await cancel(pendingCancel); setPendingCancel(null); }} />
       {invoice && selectedOrder && <div className="admin-modal-backdrop" role="presentation"><section className="admin-product-modal card" role="dialog" aria-modal="true" aria-labelledby="credit-note-title">
         <div className="card-header"><h2 className="h5 mb-0" id="credit-note-title">Emitir nota de crédito</h2></div>

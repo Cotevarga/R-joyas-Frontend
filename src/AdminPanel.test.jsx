@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { AdminSalesView } from './AdminPanel.jsx';
 
@@ -52,5 +52,82 @@ describe('admin point of sale', () => {
       items: [{ productId: 1, quantity: 2 }]
     });
     expect((await screen.findByRole('status')).textContent).toContain('Venta POS RJ-POS-1 registrada y stock actualizado.');
+  });
+
+  it('keeps sales and credit-note reports in separate, independently printable tables', async () => {
+    const fetchMock = vi.fn(async (url) => {
+      if (url.endsWith('/admin/orders')) {
+        return { ok: true, status: 200, json: async () => [{
+          saleCode: 'RJ-SALES-1', buyerName: 'Cliente ventas', buyerEmail: 'ventas@example.cl',
+          paymentMethod: 'FLOW', status: 'pagada', createdAt: '2026-12-04T10:00:00', totalAmount: 12000
+        }] };
+      }
+      if (url.endsWith('/admin/credit-notes')) {
+        return { ok: true, status: 200, json: async () => [{
+          code: 'NC-1', saleCode: 'RJ-SALES-1', buyerName: 'Cliente ventas', reason: 'Devolución',
+          createdAt: '2026-12-05T10:00:00', amount: 3000
+        }] };
+      }
+      if (url.endsWith('/admin/products')) return { ok: true, status: 200, json: async () => [] };
+      throw new Error(`Unexpected request: ${url}`);
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    render(<MemoryRouter><AdminSalesView /></MemoryRouter>);
+    const salesSection = await waitFor(() => {
+      const section = document.querySelector('[data-sales-print="sales"]');
+      expect(section?.textContent).toContain('RJ-SALES-1');
+      return section;
+    });
+    const notesSection = document.querySelector('[data-sales-print="credit-notes"]');
+
+    expect(salesSection.textContent).not.toContain('NC-1');
+    expect(notesSection.textContent).toContain('NC-1');
+    expect(notesSection.textContent).not.toContain('Cliente mostrador');
+    expect(within(salesSection).getByRole('button', { name: 'Imprimir ventas' })).toBeTruthy();
+    expect(within(notesSection).getByRole('button', { name: 'Imprimir notas' })).toBeTruthy();
+  });
+});
+
+describe('admin WhatsApp contact', () => {
+  it('uses the customer phone from the invoice rather than opening a share-only chat', async () => {
+    localStorage.setItem('rjoyas_token', 'admin-token');
+    let destination = '';
+    const contactWindow = {
+      opener: {},
+      location: {},
+      close: vi.fn()
+    };
+    Object.defineProperty(contactWindow.location, 'href', {
+      set(value) { destination = value; }
+    });
+    vi.spyOn(window, 'open').mockReturnValue(contactWindow);
+    const fetchMock = vi.fn(async (url) => {
+      if (url.endsWith('/admin/orders')) {
+        return {
+          ok: true, status: 200,
+          json: async () => [{
+            saleCode: 'RJ-1', buyerName: 'Catalina Varas', buyerEmail: 'cata@example.cl',
+            buyerPhone: '', paymentMethod: 'WHATSAPP', status: 'pendiente_pago',
+            createdAt: '2026-12-04T10:00:00', totalAmount: 9900
+          }]
+        };
+      }
+      if (url.endsWith('/admin/credit-notes') || url.endsWith('/admin/products')) {
+        return { ok: true, status: 200, json: async () => [] };
+      }
+      if (url.endsWith('/orders/RJ-1/invoice')) {
+        return { ok: true, status: 200, json: async () => ({ buyerPhone: '+56 9 1234 5678' }) };
+      }
+      throw new Error(`Unexpected request: ${url}`);
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    render(<MemoryRouter><AdminSalesView /></MemoryRouter>);
+    fireEvent.click(await screen.findByRole('button', { name: 'Hablar por WhatsApp' }));
+
+    await waitFor(() => expect(destination).toMatch(/^https:\/\/wa\.me\/56912345678\?text=/));
+    expect(window.open).toHaveBeenCalledWith('about:blank', '_blank');
+    expect(contactWindow.close).not.toHaveBeenCalled();
   });
 });

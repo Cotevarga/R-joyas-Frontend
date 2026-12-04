@@ -1493,33 +1493,55 @@ footer a { color: var(--burgundy); }
   .admin-messages-page .table-responsive { overflow: visible !important; }
 
   .reports-page--print-sales > :not(.print-branding):not([data-report="sales"]),
+  .reports-page--print-credit-notes > :not(.print-branding):not([data-report="credit-notes"]),
   .reports-page--print-profitability > :not(.print-branding):not([data-report="profitability"]),
   .reports-page--print-users > :not(.print-branding):not([data-report="users"]),
   .reports-page--print-catalog > :not(.print-branding):not([data-report="catalog"]),
   .reports-page--print-messages > :not(.print-branding):not([data-report="messages"]) {
     display: none !important;
   }
+  .reports-page--print-all > :not(.print-branding):not([data-report]) { display: none !important; }
+  .reports-page--print-all .report-tab-inactive { display: block !important; }
 
   .reports-page--print-sales .table-responsive,
+  .reports-page--print-credit-notes .table-responsive,
   .reports-page--print-profitability .table-responsive,
   .reports-page--print-users .table-responsive,
   .reports-page--print-catalog .table-responsive,
-  .reports-page--print-messages .table-responsive { overflow: visible !important; }
+  .reports-page--print-messages .table-responsive,
+  .reports-page--print-all .table-responsive { overflow: visible !important; }
+
+  .sales-print-page--sales > :not(.print-branding):not([data-sales-print="sales"]),
+  .sales-print-page--credit-notes > :not(.print-branding):not([data-sales-print="credit-notes"]) {
+    display: none !important;
+  }
 
   .reports-page,
-  .admin-messages-page { max-width: none !important; margin: 0 !important; padding: 0 !important; }
-  .reports-page .table-responsive {
+  .admin-messages-page,
+  .sales-print-page { max-width: none !important; margin: 0 !important; padding: 0 !important; }
+  .reports-page .table-responsive,
+  .sales-print-page .table-responsive {
     overflow: visible !important;
     width: 100% !important;
   }
-  .reports-page table {
+  .reports-page table,
+  .sales-print-page table {
     width: 100% !important;
     table-layout: auto !important;
-    font-size: 10px !important;
-    word-break: break-word;
+    font-size: 9px !important;
+    word-break: break-word !important;
   }
   .reports-page th,
-  .reports-page td { padding: 3px 4px !important; white-space: normal !important; }
+  .reports-page td,
+  .sales-print-page th,
+  .sales-print-page td { padding: 3px 4px !important; white-space: normal !important; overflow-wrap: anywhere !important; }
+  .sales-print-page--sales [data-sales-print="sales"] th:last-child,
+  .sales-print-page--sales [data-sales-print="sales"] td:last-child,
+  .sales-print-page--credit-notes [data-sales-print="credit-notes"] th:last-child,
+  .sales-print-page--credit-notes [data-sales-print="credit-notes"] td:last-child { display: none !important; }
+  .sales-print-report { border: 0 !important; box-shadow: none !important; }
+  .sales-print-report > .card-header { padding: 0 0 8px !important; border: 0 !important; background: #fff !important; }
+  .sales-print-report .table { margin-bottom: 0 !important; }
   .reports-page .kpis { gap: 4px !important; }
   .reports-page .kpis article { min-width: 0 !important; padding: 6px !important; font-size: 10px !important; }
   .receipt-document {
@@ -1659,6 +1681,7 @@ footer a { color: var(--burgundy); }
 .receipt-document__reason,
 .receipt-document__note { margin: 20px 0; color: #5f5a54; }
 .report-tabs { display: flex; gap: 8px; margin: 20px 0 12px; }
+.reports-page .report-tab-inactive { display: none; }
 .report-financial-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 12px 0 18px; }
 .report-financial-kpis article { min-width: 0; }
 .report-financial-kpis strong { font-size: 1.15rem; overflow-wrap: anywhere; }
