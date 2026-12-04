@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import ConfirmDeleteDialog from './ConfirmDeleteDialog.jsx';
+import { formatFechaChile } from './lib/dates.js';
 
 const API = import.meta.env.VITE_API_BASE_URL || '/api/v1';
 
@@ -263,6 +265,7 @@ export function AdminBlogPage() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [saving, setSaving] = useState(false);
+  const [pendingDelete, setPendingDelete] = useState(null);
 
   const load = () => editorialApi('/admin/blog').then(setPosts).catch((requestError) => setError(requestError.message));
   useEffect(() => { load(); }, []);
@@ -294,16 +297,17 @@ export function AdminBlogPage() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const remove = async (post) => {
-    if (!window.confirm(`¿Eliminar el artículo "${post.title}"?`)) return;
+  const remove = async () => {
+    if (!pendingDelete) return;
     setError('');
     try {
-      await editorialApi(`/admin/blog/${post.id}`, { method: 'DELETE' });
-      setPosts((current) => current.filter((item) => item.id !== post.id));
+      await editorialApi(`/admin/blog/${pendingDelete.id}`, { method: 'DELETE' });
+      setPosts((current) => current.filter((item) => item.id !== pendingDelete.id));
       setNotice('Artículo eliminado.');
     } catch (requestError) {
       setError(requestError.message);
     }
+    setPendingDelete(null);
   };
 
   const upload = async (event) => {
@@ -343,9 +347,10 @@ export function AdminBlogPage() {
       </form>
       <div className="table-responsive">
         <table><thead><tr><th>Título</th><th>Tema</th><th>Publicado</th><th>Actualizado</th><th>Acciones</th></tr></thead>
-          <tbody>{posts.map((post) => <tr key={post.id}><td>{post.title}</td><td>{post.category}</td><td>{post.published ? 'Sí' : 'No'}</td><td>{post.updatedAt}</td><td><button className="btn btn-outline-secondary btn-sm" type="button" onClick={() => edit(post)}>Editar</button><button className="btn btn-outline-secondary btn-sm" type="button" onClick={() => remove(post)}>Eliminar</button></td></tr>)}</tbody>
+          <tbody>{posts.map((post) => <tr key={post.id}><td>{post.title}</td><td>{post.category}</td><td>{post.published ? 'Sí' : 'No'}</td><td>{formatFechaChile(post.updatedAt)}</td><td><button className="btn btn-outline-secondary btn-sm" type="button" onClick={() => edit(post)}>Editar</button><button className="btn btn-outline-danger btn-sm" type="button" onClick={() => setPendingDelete(post)}>Eliminar</button></td></tr>)}</tbody>
         </table>
       </div>
+      <ConfirmDeleteDialog itemName={`el artículo "${pendingDelete?.title}"`} open={Boolean(pendingDelete)} onCancel={() => setPendingDelete(null)} onConfirm={remove} />
     </main>
   );
 }

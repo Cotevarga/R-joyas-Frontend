@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import ConfirmDeleteDialog from './ConfirmDeleteDialog.jsx';
 
 const API = import.meta.env.VITE_API_BASE_URL || '/api/v1';
 
@@ -27,15 +28,6 @@ async function request(path, options = {}) {
   return response.status === 204 ? null : response.json();
 }
 
-const defaultSlide = {
-  title: 'El mejor regalo',
-  subtitle: 'Joyas para acompañar tus momentos especiales.',
-  imageUrl: '/uploads/fotos/A001.jpg',
-  buttonText: 'Descubrir la colección',
-  buttonUrl: '/catalogo',
-  targetUrl: '/catalogo'
-};
-
 const destination = (item) => item.buttonUrl || item.targetUrl || '';
 const hasCopy = (...values) => values.some((value) => typeof value === 'string' && value.trim());
 const categoryDestinations = [
@@ -51,18 +43,19 @@ const selectedCategoryDestination = (item) => {
 };
 
 export function HeroCarousel() {
-  const [slides, setSlides] = useState([defaultSlide]);
+  const [slides, setSlides] = useState([]);
   const [active, setActive] = useState(0);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     request('/hero-slides')
       .then((items) => {
-        if (items?.length) {
-          setSlides(items);
-          setActive(0);
-        }
+        const availableSlides = (Array.isArray(items) ? items : []).filter((item) => item.active !== false && item.imageUrl);
+        setSlides(availableSlides);
+        setActive(0);
       })
-      .catch(() => {});
+      .catch(() => setSlides([]))
+      .finally(() => setLoading(false));
   }, []);
 
   useEffect(() => {
@@ -72,7 +65,9 @@ export function HeroCarousel() {
   }, [slides.length]);
 
   const move = (offset) => setActive((index) => (index + offset + slides.length) % slides.length);
-  const slide = slides[active] || defaultSlide;
+  if (loading) return <div className="hero-skeleton" role="status" aria-label="Cargando campañas" />;
+  if (slides.length === 0) return null;
+  const slide = slides[active];
   const slideHasCopy = hasCopy(slide.title, slide.subtitle);
   const slideUrl = destination(slide);
 
@@ -82,7 +77,7 @@ export function HeroCarousel() {
         const itemHasCopy = hasCopy(item.title, item.subtitle);
         const itemUrl = destination(item);
         const style = {
-          backgroundImage: `${itemHasCopy ? 'linear-gradient(90deg, rgb(15 14 15 / 68%), rgb(15 14 15 / 14%)), ' : ''}url("${item.imageUrl || defaultSlide.imageUrl}")`
+          backgroundImage: `${itemHasCopy ? 'linear-gradient(90deg, rgb(15 14 15 / 68%), rgb(15 14 15 / 14%)), ' : ''}url("${item.imageUrl}")`
         };
         const props = {
           className: `hero-slide${index === active ? ' is-active' : ''}${itemUrl ? ' hero-slide--link' : ''}${itemHasCopy ? ' hero-slide--copy' : ''}`,
@@ -91,7 +86,10 @@ export function HeroCarousel() {
           tabIndex: index === active ? 0 : -1
         };
 
-        const image = <img className="hero-slide__image" src={item.imageUrl || defaultSlide.imageUrl} alt="" />;
+        const image = <img className="hero-slide__image" src={item.imageUrl} alt="" onError={(event) => {
+          event.currentTarget.onerror = null;
+          event.currentTarget.src = '/placeholder-jewel.svg';
+        }} />;
         return itemUrl
           ? <a {...props} key={item.id || `${item.title || 'slide'}-${index}`} href={itemUrl} aria-label={`Abrir campaña ${index + 1}`}>{image}</a>
           : <div {...props} key={item.id || `${item.title || 'slide'}-${index}`}>{image}</div>;
@@ -122,6 +120,7 @@ export function HeroCarousel() {
 export function PromoModal() {
   const [promos, setPromos] = useState([]);
   const [promo, setPromo] = useState(null);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     request('/promo-modal')
@@ -131,7 +130,8 @@ export function PromoModal() {
         setPromos(activePromos);
         setPromo(activePromos.find((item) => !sessionStorage.getItem(`rjoyas_promo_dismissed:${item.id}`)) || null);
       })
-      .catch(() => {});
+      .catch(() => setPromos([]))
+      .finally(() => setLoading(false));
   }, []);
 
   const close = () => {
@@ -139,14 +139,17 @@ export function PromoModal() {
     setPromo(promos.find((item) => item.id !== promo?.id && !sessionStorage.getItem(`rjoyas_promo_dismissed:${item.id}`)) || null);
   };
 
-  if (!promo) return null;
+  if (loading || !promo) return null;
 
   const title = promo.title?.trim();
   const subtitle = promo.subtitle?.trim();
   const description = promo.description?.trim();
   const showCopy = hasCopy(title, subtitle);
   const url = destination(promo);
-  const image = <img src={promo.imageUrl} alt={title || subtitle || 'Promoción de R Joyas'} />;
+  const image = <img src={promo.imageUrl} alt={title || subtitle || 'Promoción de R Joyas'} onError={(event) => {
+    event.currentTarget.onerror = null;
+    event.currentTarget.src = '/placeholder-jewel.svg';
+  }} />;
   const labelId = title ? 'promo-title' : undefined;
 
   return (
@@ -193,6 +196,7 @@ export function CampaignAdmin({ type }) {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
+  const [pendingDelete, setPendingDelete] = useState(null);
 
   const load = async () => {
     if (isHero) setSlides(await request('/admin/hero-slides'));
@@ -239,14 +243,17 @@ export function CampaignAdmin({ type }) {
     }
   };
 
-  const deleteSlide = async (id) => {
+  const deleteSlide = async () => {
+    if (!pendingDelete) return;
     setError('');
     try {
-      await request(`/admin/hero-slides/${id}`, { method: 'DELETE' });
+      await request(`/admin/hero-slides/${pendingDelete.id}`, { method: 'DELETE' });
+      setNotice('Slide eliminado.');
       await load();
     } catch (deleteError) {
       setError(deleteError.message);
     }
+    setPendingDelete(null);
   };
 
   const moveSlide = async (index, offset) => {
@@ -301,18 +308,21 @@ export function CampaignAdmin({ type }) {
     }
   };
 
-  const deletePromo = async (id) => {
+  const deletePromo = async () => {
+    if (!pendingDelete) return;
     setError('');
     try {
-      await request(`/admin/promo-modal/${id}`, { method: 'DELETE' });
-      if (editingPromoId === id) {
+      await request(`/admin/promo-modal/${pendingDelete.id}`, { method: 'DELETE' });
+      if (editingPromoId === pendingDelete.id) {
         setEditingPromoId(null);
         setPromo(blankPromo);
       }
+      setNotice('Ventana promocional eliminada.');
       await load();
     } catch (deleteError) {
       setError(deleteError.message);
     }
+    setPendingDelete(null);
   };
 
   const startPromoEdit = (item) => {
@@ -368,12 +378,15 @@ export function CampaignAdmin({ type }) {
         <div className="campaign-list">
           {slides.map((item, index) => (
             <article className="campaign-card" key={item.id}>
-              <img src={item.imageUrl} alt="" />
+              <img src={item.imageUrl} alt="" onError={(event) => {
+                event.currentTarget.onerror = null;
+                event.currentTarget.src = '/placeholder-jewel.svg';
+              }} />
               <div className="campaign-card__copy"><strong>{item.title || 'Slide sin título'}</strong><p>{item.subtitle || 'Imagen sin texto superpuesto'}</p><small>{item.active ? 'Publicada' : 'Oculta'}</small></div>
               <button className="btn btn-outline-secondary btn-sm" type="button" onClick={() => moveSlide(index, -1)} aria-label={`Subir ${item.title || 'slide'}`}><i className="bi bi-arrow-up" /></button>
               <button className="btn btn-outline-secondary btn-sm" type="button" onClick={() => moveSlide(index, 1)} aria-label={`Bajar ${item.title || 'slide'}`}><i className="bi bi-arrow-down" /></button>
               <button className="btn btn-outline-secondary btn-sm" type="button" onClick={() => { setEditingId(item.id); setSlide({ ...blankSlide, ...item, buttonUrl: destination(item), targetUrl: destination(item) }); }}>Editar</button>
-              <button className="btn btn-outline-danger btn-sm" type="button" onClick={() => deleteSlide(item.id)}>Eliminar</button>
+              <button className="btn btn-outline-danger btn-sm" type="button" onClick={() => setPendingDelete({ ...item, type: 'slide', name: item.title || `slide ${item.id}` })}>Eliminar</button>
             </article>
           ))}
         </div>
@@ -403,20 +416,24 @@ export function CampaignAdmin({ type }) {
           <div className="campaign-list card-body">
             {promos.map((item) => (
               <article className="campaign-card campaign-card--promo" key={item.id}>
-                <img src={item.imageUrl} alt="" />
+                <img src={item.imageUrl} alt="" onError={(event) => {
+                  event.currentTarget.onerror = null;
+                  event.currentTarget.src = '/placeholder-jewel.svg';
+                }} />
                 <div className="campaign-card__copy"><strong>{item.title || item.subtitle || 'Promoción solo imagen'}</strong><p>{item.description || 'Sin descripción'}</p><small>ID {item.id} · {item.active ? 'Publicada' : 'Pausada'}</small></div>
                 <div className="form-check form-switch">
                   <input className="form-check-input" id={`promo-enabled-${item.id}`} type="checkbox" checked={item.active} onChange={() => togglePromo(item)} />
                   <label className="form-check-label" htmlFor={`promo-enabled-${item.id}`}>{item.active ? 'Activa' : 'Inactiva'}</label>
                 </div>
                 <button className="btn btn-outline-secondary btn-sm" type="button" onClick={() => startPromoEdit(item)}>Editar</button>
-                <button className="btn btn-outline-danger btn-sm" type="button" onClick={() => deletePromo(item.id)}>Eliminar</button>
+                <button className="btn btn-outline-danger btn-sm" type="button" onClick={() => setPendingDelete({ ...item, type: 'promo', name: item.title || `ventana promocional ${item.id}` })}>Eliminar</button>
               </article>
             ))}
             {promos.length === 0 && <p className="mb-0 text-secondary">Aún no hay ventanas promocionales.</p>}
           </div>
         </section>
       </>}
+      <ConfirmDeleteDialog itemName={pendingDelete?.name} open={Boolean(pendingDelete)} onCancel={() => setPendingDelete(null)} onConfirm={pendingDelete?.type === 'slide' ? deleteSlide : deletePromo} />
     </main>
   );
 }

@@ -261,16 +261,18 @@ describe('desglose de IVA visible solo en la boleta', () => {
       })
     }));
 
-    render(
+    const { container } = render(
       <MemoryRouter initialEntries={['/comprobante/R-001']}>
         <CartProvider>
           <Routes><Route path="/comprobante/:saleCode" element={<ReceiptPage />} /></Routes>
         </CartProvider>
       </MemoryRouter>
     );
-    expect(await screen.findByText('Neto: $4.118')).toBeTruthy();
-    expect(screen.getByText('IVA (19%): $782')).toBeTruthy();
-    expect(document.querySelector('.receipt > .brand-logo--dark')).toBeTruthy();
+    expect(await screen.findByText('Neto')).toBeTruthy();
+    expect(screen.getByText('$4.118')).toBeTruthy();
+    expect(container.textContent).toContain('IVA (19%)');
+    expect(container.textContent).toContain('$782');
+    expect(document.querySelector('.receipt-document__brand .brand-logo--dark')).toBeTruthy();
   });
 });
 

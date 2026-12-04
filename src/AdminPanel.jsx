@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import BrandLogo from './BrandLogo.jsx';
+import ConfirmDeleteDialog from './ConfirmDeleteDialog.jsx';
+import { formatFechaChile } from './lib/dates.js';
 
 const API = import.meta.env.VITE_API_BASE_URL || '/api/v1';
 
@@ -34,6 +36,46 @@ function price(value) {
   return new Intl.NumberFormat('es-CL', { style: 'currency', currency: 'CLP', maximumFractionDigits: 0 }).format(value || 0);
 }
 
+function payableProductPrice(product) {
+  const discount = Number(product?.discountPercent || 0);
+  return Math.round(Number(product?.price || 0) * (100 - discount) / 100);
+}
+
+function orderWhatsAppUrl(order) {
+  let phone = String(order.buyerPhone || '').replace(/\D/g, '').replace(/^00/, '');
+  if (phone.startsWith('0')) phone = phone.slice(1);
+  if (!phone.startsWith('56') && (phone.length === 8 || phone.length === 9)) phone = `56${phone}`;
+  const message = `Hola ${order.buyerName || 'cliente'}, te escribimos de R Joyas de Plata por tu pedido ${order.saleCode} por ${price(order.totalAmount)}. ¿En qué podemos ayudarte?`;
+  return `https://wa.me/${phone}?text=${encodeURIComponent(message)}`;
+}
+
+function isWhatsAppOrder(order) {
+  return String(order.paymentMethod || '').toUpperCase().includes('WHATSAPP');
+}
+
+function paymentMethodLabel(method) {
+  return ({
+    FLOW: 'Flow',
+    WEBPAY: 'Webpay',
+    MERCADOPAGO: 'Mercado Pago',
+    BANK_TRANSFER: 'Transferencia',
+    WHATSAPP: 'WhatsApp',
+    CASH: 'Efectivo'
+  })[method] || method || '—';
+}
+
+function orderStatusLabel(status) {
+  return ({
+    pagada: 'Pagada',
+    pendiente_pago: 'Pendiente de pago',
+    PAGO_REVISAR: 'Pago en revisión',
+    VENCIDA: 'Reserva vencida',
+    CANCELADA: 'Cancelada',
+    REEMBOLSADA: 'Reembolsada',
+    DEVUELTA_NC: 'Devuelta'
+  })[status] || String(status || '').replaceAll('_', ' ');
+}
+
 const emptyProduct = {
   sku: '', title: '', category: 'Aros', costPrice: '', price: '', stock: '',
   discountPercent: '0', weightGrams: '', status: 'Activo', imageUrl: '', description: ''
@@ -50,6 +92,8 @@ export function AdminDashboardView() {
   const [products, setProducts] = useState([]);
   const [orders, setOrders] = useState([]);
   const [notes, setNotes] = useState([]);
+  const [movements, setMovements] = useState([]);
+  const [stockAdjustment, setStockAdjustment] = useState({ productId: '', delta: '', reason: '' });
   const [form, setForm] = useState(emptyProduct);
   const [editingId, setEditingId] = useState(null);
   const [modalOpen, setModalOpen] = useState(false);
@@ -58,14 +102,17 @@ export function AdminDashboardView() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
+  const [pendingDelete, setPendingDelete] = useState(null);
 
   const load = async () => {
-    const [catalog, sales, creditNotes] = await Promise.all([
-      adminApi('/admin/products'), adminApi('/admin/orders'), adminApi('/admin/credit-notes')
+    const [catalog, sales, creditNotes, stockMovements] = await Promise.all([
+      adminApi('/admin/products'), adminApi('/admin/orders'), adminApi('/admin/credit-notes'),
+      adminApi('/admin/inventory/movements?limit=30')
     ]);
     setProducts(catalog);
     setOrders(sales);
     setNotes(creditNotes);
+    setMovements(stockMovements);
   };
 
   useEffect(() => {
@@ -76,7 +123,7 @@ export function AdminDashboardView() {
     (!category || product.category === category)
     && (!query || `${product.sku} ${product.title} ${product.category}`.toLowerCase().includes(query.toLowerCase()))
   ), [products, category, query]);
-  const currentMonth = new Date().toISOString().slice(0, 7);
+  const currentMonth = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Santiago', year: 'numeric', month: '2-digit' }).format(new Date()).slice(0, 7);
   const monthSales = orders.filter((order) => order.status === 'pagada' && String(order.createdAt || '').startsWith(currentMonth));
   const totalStock = products.reduce((sum, product) => sum + Number(product.stock || 0), 0);
   const activeProducts = products.filter((product) => product.status === 'Activo' && Number(product.stock) > 0).length;
@@ -140,15 +187,32 @@ export function AdminDashboardView() {
     }
   };
 
-  const remove = async (product) => {
-    if (!window.confirm(`¿Eliminar ${product.title}?`)) return;
+  const remove = async () => {
+    if (!pendingDelete) return;
     setError('');
     try {
-      await adminApi(`/admin/products/${product.id}`, { method: 'DELETE' });
-      setProducts((current) => current.filter((item) => item.id !== product.id));
+      await adminApi(`/admin/products/${pendingDelete.id}`, { method: 'DELETE' });
+      setProducts((current) => current.filter((item) => item.id !== pendingDelete.id));
       setNotice('Producto eliminado.');
     } catch (deleteError) {
       setError(deleteError.message);
+    }
+    setPendingDelete(null);
+  };
+
+  const adjustStock = async (event) => {
+    event.preventDefault();
+    setError('');
+    try {
+      await adminApi(`/admin/products/${stockAdjustment.productId}/stock`, {
+        method: 'PATCH',
+        body: JSON.stringify({ delta: Number(stockAdjustment.delta), reason: stockAdjustment.reason })
+      });
+      setStockAdjustment({ productId: '', delta: '', reason: '' });
+      setNotice('Ajuste de inventario registrado.');
+      await load();
+    } catch (adjustError) {
+      setError(adjustError.message);
     }
   };
 
@@ -185,10 +249,24 @@ export function AdminDashboardView() {
               <td className="text-secondary">{product.sku}</td><td className="fw-semibold">{product.title}</td><td>{product.category}</td>
               <td>{product.stock}</td><td>{price(product.costPrice)}</td><td>{price(product.price)}</td>
               <td><span className={`badge ${product.status === 'Activo' ? 'text-bg-success' : 'text-bg-secondary'}`}>{product.status}</span></td>
-              <td className="text-nowrap"><button className="btn btn-sm btn-outline-secondary me-1" type="button" onClick={() => edit(product)}>Editar</button><button className="btn btn-sm btn-outline-danger" type="button" onClick={() => remove(product)}>Eliminar</button></td>
+              <td className="text-nowrap"><button className="btn btn-sm btn-outline-secondary me-1" type="button" onClick={() => edit(product)}>Editar</button><button className="btn btn-sm btn-outline-danger" type="button" onClick={() => setPendingDelete(product)}>Eliminar</button></td>
             </tr>)}</tbody>
           </table>
         </div>
+      </section>
+      <section className="card admin-card mt-4">
+        <div className="card-header"><h2 className="h5 mb-0">Ajuste y movimientos de inventario</h2></div>
+        <form className="card-body row g-3 align-items-end" onSubmit={adjustStock}>
+          <div className="col-md-5"><label className="form-label" htmlFor="stock-adjust-product">Producto</label><select className="form-select" id="stock-adjust-product" required value={stockAdjustment.productId} onChange={(event) => setStockAdjustment({ ...stockAdjustment, productId: event.target.value })}><option value="">Selecciona un producto</option>{products.map((product) => <option value={product.id} key={product.id}>{product.sku} · {product.title} (stock: {product.stock})</option>)}</select></div>
+          <div className="col-md-2"><label className="form-label" htmlFor="stock-adjust-delta">Cambio (+ / -)</label><input className="form-control" id="stock-adjust-delta" type="number" step="1" required value={stockAdjustment.delta} onChange={(event) => setStockAdjustment({ ...stockAdjustment, delta: event.target.value })} /></div>
+          <div className="col-md-3"><label className="form-label" htmlFor="stock-adjust-reason">Motivo</label><input className="form-control" id="stock-adjust-reason" required maxLength="1000" value={stockAdjustment.reason} onChange={(event) => setStockAdjustment({ ...stockAdjustment, reason: event.target.value })} /></div>
+          <div className="col-md-2"><button className="btn btn-primary w-100">Registrar ajuste</button></div>
+        </form>
+        <div className="table-responsive"><table className="table table-sm table-hover align-middle mb-0">
+          <thead><tr><th>Fecha</th><th>Producto</th><th>Movimiento</th><th>Antes</th><th>Después</th><th>Referencia</th><th>Responsable</th><th>Motivo</th></tr></thead>
+          <tbody>{movements.map((movement) => <tr key={movement.id}><td>{formatFechaChile(movement.createdAt)}</td><td>{movement.productSku} · {movement.productTitle}</td><td className={movement.quantityChange > 0 ? 'text-success' : 'text-danger'}>{movement.quantityChange > 0 ? '+' : ''}{movement.quantityChange} ({movement.movementType})</td><td>{movement.stockBefore}</td><td>{movement.stockAfter}</td><td>{movement.referenceCode || '—'}</td><td>{movement.actor}</td><td>{movement.note || '—'}</td></tr>)}
+            {!movements.length && <tr><td colSpan="8" className="text-center text-secondary">No hay movimientos de inventario registrados.</td></tr>}</tbody>
+        </table></div>
       </section>
       {modalOpen && <div className="admin-modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) closeForm(); }}>
         <section className="admin-product-modal card" role="dialog" aria-modal="true" aria-labelledby="product-modal-title">
@@ -209,6 +287,7 @@ export function AdminDashboardView() {
           </div><div className="card-footer d-flex justify-content-end gap-2"><button className="btn btn-outline-secondary" type="button" onClick={closeForm}>Cancelar</button><button className="btn btn-primary" disabled={busy}>{busy ? 'Guardando…' : 'Guardar joya'}</button></div></form>
         </section>
       </div>}
+      <ConfirmDeleteDialog itemName={pendingDelete?.title} open={Boolean(pendingDelete)} onCancel={() => setPendingDelete(null)} onConfirm={remove} />
     </main>
   );
 }
@@ -216,6 +295,11 @@ export function AdminDashboardView() {
 export function AdminSalesView() {
   const [orders, setOrders] = useState([]);
   const [notes, setNotes] = useState([]);
+  const [products, setProducts] = useState([]);
+  const [pos, setPos] = useState({ buyerName: 'Cliente mostrador', buyerEmail: '', buyerPhone: '', buyerRut: '', paymentMethod: 'CASH' });
+  const [posSelection, setPosSelection] = useState({ productId: '', quantity: '1' });
+  const [posItems, setPosItems] = useState([]);
+  const [posBusy, setPosBusy] = useState(false);
   const [status, setStatus] = useState('');
   const [dates, setDates] = useState({ from: '', to: '' });
   const [invoice, setInvoice] = useState(null);
@@ -223,11 +307,18 @@ export function AdminSalesView() {
   const [returns, setReturns] = useState({});
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [pendingCancel, setPendingCancel] = useState(null);
+  const [paymentReviewOrder, setPaymentReviewOrder] = useState(null);
+  const [paymentReviewNote, setPaymentReviewNote] = useState('');
+  const [paymentReviewAction, setPaymentReviewAction] = useState('');
 
   const load = async () => {
-    const [sales, creditNotes] = await Promise.all([adminApi('/admin/orders'), adminApi('/admin/credit-notes')]);
+    const [sales, creditNotes, catalog] = await Promise.all([
+      adminApi('/admin/orders'), adminApi('/admin/credit-notes'), adminApi('/admin/products')
+    ]);
     setOrders(sales);
     setNotes(creditNotes);
+    setProducts(catalog);
   };
   useEffect(() => { load().catch((loadError) => setError(loadError.message)); }, []);
 
@@ -243,10 +334,73 @@ export function AdminSalesView() {
   };
   const confirmManual = async (order) => {
     try {
-      await adminApi(`/admin/orders/${encodeURIComponent(order.saleCode)}/confirm-manual-payment`, { method: 'PATCH' });
-      setNotice(`Pago manual de ${order.saleCode} confirmado.`);
+      const updated = await adminApi(`/admin/orders/${encodeURIComponent(order.saleCode)}/confirm-manual-payment`, { method: 'PATCH' });
+      setNotice(updated.status === 'PAGO_REVISAR'
+        ? `El pago de ${order.saleCode} quedó en revisión porque no hay stock disponible.`
+        : `Pago manual de ${order.saleCode} confirmado.`);
       await load();
     } catch (requestError) { setError(requestError.message); }
+  };
+  const addPosItem = (event) => {
+    event.preventDefault();
+    const productId = Number(posSelection.productId);
+    const quantity = Number(posSelection.quantity);
+    const product = products.find((item) => item.id === productId);
+    if (!product || !Number.isInteger(quantity) || quantity < 1) {
+      setError('Selecciona un producto e indica una cantidad válida.');
+      return;
+    }
+    const existing = posItems.find((item) => item.productId === productId);
+    const nextQuantity = quantity + (existing?.quantity || 0);
+    if (nextQuantity > Number(product.stock || 0)) {
+      setError(`Stock disponible insuficiente para ${product.sku}.`);
+      return;
+    }
+    setError('');
+    setPosItems(existing
+      ? posItems.map((item) => item.productId === productId ? { ...item, quantity: nextQuantity } : item)
+      : [...posItems, { productId, quantity }]);
+  };
+  const submitPosSale = async (event) => {
+    event.preventDefault();
+    if (!posItems.length) {
+      setError('Agrega al menos un producto a la venta POS.');
+      return;
+    }
+    setPosBusy(true);
+    setError('');
+    try {
+      const sale = await adminApi('/admin/pos/sales', {
+        method: 'POST',
+        body: JSON.stringify({ ...pos, items: posItems })
+      });
+      setNotice(`Venta POS ${sale.saleCode} registrada y stock actualizado.`);
+      setPosItems([]);
+      setPos({ buyerName: 'Cliente mostrador', buyerEmail: '', buyerPhone: '', buyerRut: '', paymentMethod: pos.paymentMethod });
+      await load();
+    } catch (saleError) { setError(saleError.message); }
+    finally { setPosBusy(false); }
+  };
+  const resolveReviewedPayment = async (action) => {
+    if (!paymentReviewOrder) return;
+    if (action === 'REFUND' && !paymentReviewNote.trim()) {
+      setError('Registra la referencia del reembolso ya realizado antes de continuar.');
+      return;
+    }
+    setError('');
+    try {
+      await adminApi(`/admin/orders/${encodeURIComponent(paymentReviewOrder.saleCode)}/payment-review`, {
+        method: 'PATCH',
+        body: JSON.stringify({ action, note: paymentReviewNote.trim() })
+      });
+      setNotice(action === 'APPROVE'
+        ? `Pago de ${paymentReviewOrder.saleCode} aprobado y stock descontado.`
+        : `Reembolso de ${paymentReviewOrder.saleCode} registrado.`);
+      setPaymentReviewOrder(null);
+      setPaymentReviewNote('');
+      setPaymentReviewAction('');
+      await load();
+    } catch (reviewError) { setError(reviewError.message); }
   };
   const openReturn = async (order) => {
     try {
@@ -279,31 +433,67 @@ export function AdminSalesView() {
       <Notice error={error} success={notice} />
       <section className="card admin-card mb-4">
         <div className="card-header d-flex flex-wrap gap-2 align-items-end">
-          <label className="admin-filter">Estado<select className="form-select form-select-sm" value={status} onChange={(event) => setStatus(event.target.value)}><option value="">Todos</option><option value="pagada">Pagada</option><option value="pendiente_pago">Pendiente</option><option value="CANCELADA">Cancelada</option></select></label>
+          <label className="admin-filter">Estado<select className="form-select form-select-sm" value={status} onChange={(event) => setStatus(event.target.value)}><option value="">Todos</option><option value="pagada">Pagada</option><option value="pendiente_pago">Pendiente</option><option value="PAGO_REVISAR">Pago en revisión</option><option value="VENCIDA">Reserva vencida</option><option value="CANCELADA">Cancelada</option></select></label>
           <label className="admin-filter">Desde<input className="form-control form-control-sm" type="date" value={dates.from} onChange={(event) => setDates({ ...dates, from: event.target.value })} /></label>
           <label className="admin-filter">Hasta<input className="form-control form-control-sm" type="date" value={dates.to} onChange={(event) => setDates({ ...dates, to: event.target.value })} /></label>
           <button className="btn btn-sm btn-outline-primary ms-auto" type="button" onClick={() => window.print()}><i className="bi bi-printer me-1" />Imprimir</button>
+        </div>
+        <div className="border-bottom p-3">
+          <h2 className="h5">Punto de venta (POS)</h2>
+          <form onSubmit={submitPosSale}>
+            <div className="row g-2 mb-3">
+              <div className="col-md-3"><label className="form-label" htmlFor="pos-name">Cliente</label><input id="pos-name" className="form-control form-control-sm" value={pos.buyerName} onChange={(event) => setPos({ ...pos, buyerName: event.target.value })} placeholder="Cliente mostrador" /></div>
+              <div className="col-md-3"><label className="form-label" htmlFor="pos-email">Correo (opcional)</label><input id="pos-email" className="form-control form-control-sm" type="email" value={pos.buyerEmail} onChange={(event) => setPos({ ...pos, buyerEmail: event.target.value })} /></div>
+              <div className="col-md-2"><label className="form-label" htmlFor="pos-phone">Teléfono</label><input id="pos-phone" className="form-control form-control-sm" value={pos.buyerPhone} onChange={(event) => setPos({ ...pos, buyerPhone: event.target.value })} /></div>
+              <div className="col-md-2"><label className="form-label" htmlFor="pos-rut">RUT</label><input id="pos-rut" className="form-control form-control-sm" value={pos.buyerRut} onChange={(event) => setPos({ ...pos, buyerRut: event.target.value })} /></div>
+              <div className="col-md-2"><label className="form-label" htmlFor="pos-method">Pago</label><select id="pos-method" className="form-select form-select-sm" value={pos.paymentMethod} onChange={(event) => setPos({ ...pos, paymentMethod: event.target.value })}><option value="CASH">Efectivo</option><option value="BANK_TRANSFER">Transferencia</option></select></div>
+            </div>
+            <div className="row g-2 align-items-end">
+              <div className="col-md-7"><label className="form-label" htmlFor="pos-product">Producto</label><select id="pos-product" className="form-select form-select-sm" required value={posSelection.productId} onChange={(event) => setPosSelection({ ...posSelection, productId: event.target.value })}><option value="">Selecciona joya</option>{products.filter((item) => Number(item.stock) > 0).map((product) => <option value={product.id} key={product.id}>{product.sku} · {product.title} · {price(payableProductPrice(product))} · Stock {product.stock}</option>)}</select></div>
+              <div className="col-md-2"><label className="form-label" htmlFor="pos-quantity">Cantidad</label><input id="pos-quantity" className="form-control form-control-sm" type="number" min="1" step="1" required value={posSelection.quantity} onChange={(event) => setPosSelection({ ...posSelection, quantity: event.target.value })} /></div>
+              <div className="col-md-3"><button className="btn btn-outline-primary btn-sm w-100" type="button" onClick={addPosItem}>Agregar al detalle</button></div>
+            </div>
+            {posItems.length > 0 && <div className="table-responsive mt-3"><table className="table table-sm mb-2"><thead><tr><th>SKU</th><th>Producto</th><th>Cantidad</th><th>Subtotal</th><th></th></tr></thead><tbody>{posItems.map((item) => {
+              const product = products.find((entry) => entry.id === item.productId);
+              return <tr key={item.productId}><td>{product?.sku}</td><td>{product?.title}</td><td>{item.quantity}</td><td>{price(payableProductPrice(product) * item.quantity)}</td><td><button className="btn btn-sm btn-outline-danger" type="button" aria-label={`Quitar ${product?.title}`} onClick={() => setPosItems(posItems.filter((entry) => entry.productId !== item.productId))}>Quitar</button></td></tr>;
+            })}</tbody></table><button className="btn btn-success btn-sm" disabled={posBusy}>{posBusy ? 'Registrando…' : 'Registrar venta y descontar stock'}</button></div>}
+          </form>
         </div>
         <div className="table-responsive"><table className="table table-sm table-hover align-middle mb-0">
           <thead><tr><th>Venta</th><th>Cliente</th><th>Medio de pago</th><th>Estado</th><th>Fecha</th><th>Total</th><th>Acciones</th></tr></thead>
           <tbody>{filtered.map((order) => <tr key={order.saleCode}>
             <td className="fw-semibold">{order.saleCode}</td><td>{order.buyerName}<small className="d-block text-secondary">{order.buyerEmail}</small></td>
-            <td>{order.paymentMethod || 'FLOW'}</td><td><span className={`badge ${order.status === 'pagada' ? 'text-bg-success' : order.status === 'pendiente_pago' ? 'text-bg-warning' : 'text-bg-secondary'}`}>{order.status}</span></td>
-            <td>{String(order.createdAt || '').slice(0, 10)}</td><td>{price(order.totalAmount)}</td>
+            <td>{paymentMethodLabel(order.paymentMethod)}</td><td><span className={`badge ${order.status === 'pagada' ? 'text-bg-success' : order.status === 'pendiente_pago' || order.status === 'PAGO_REVISAR' ? 'text-bg-warning' : 'text-bg-secondary'}`}>{orderStatusLabel(order.status)}</span>{order.status === 'pendiente_pago' && order.reservationExpiresAt && <small className="d-block text-secondary">Reserva hasta {formatFechaChile(order.reservationExpiresAt)}</small>}{order.paymentReviewNote && <small className="d-block text-danger">{order.paymentReviewNote}</small>}</td>
+            <td>{formatFechaChile(order.createdAt)}</td><td>{price(order.totalAmount)}</td>
             <td className="text-nowrap"><Link className="btn btn-sm btn-outline-secondary me-1" to={`/comprobante/${encodeURIComponent(order.saleCode)}`}>Boleta</Link>
               {order.status === 'pagada' && <button className="btn btn-sm btn-outline-primary me-1" type="button" onClick={() => openReturn(order)}>Nota de crédito</button>}
-              {order.status === 'pendiente_pago' && ['BANK_TRANSFER', 'WHATSAPP'].includes(order.paymentMethod) && <button className="btn btn-sm btn-success me-1" type="button" onClick={() => confirmManual(order)}>Confirmar pago</button>}
-              {order.status === 'pendiente_pago' && <button className="btn btn-sm btn-outline-danger" type="button" onClick={() => cancel(order)}>Cancelar</button>}
+              {['pendiente_pago', 'VENCIDA'].includes(order.status) && ['BANK_TRANSFER', 'WHATSAPP'].includes(order.paymentMethod) && <button className="btn btn-sm btn-success me-1" type="button" onClick={() => confirmManual(order)}>Confirmar pago</button>}
+              {order.status === 'PAGO_REVISAR' && <button className="btn btn-sm btn-warning me-1" type="button" onClick={() => { setPaymentReviewOrder(order); setPaymentReviewAction(''); setPaymentReviewNote(''); }}>Resolver pago</button>}
+              {isWhatsAppOrder(order) && <a className="btn btn-success btn-sm me-1" href={orderWhatsAppUrl(order)} target="_blank" rel="noreferrer"><i className="bi bi-whatsapp me-1" />Hablar por WhatsApp</a>}
+              {order.status === 'pendiente_pago' && <button className="btn btn-sm btn-outline-danger" type="button" onClick={() => setPendingCancel(order)}>Cancelar</button>}
             </td>
           </tr>)}</tbody>
         </table></div>
       </section>
-      <section className="card admin-card"><div className="card-header"><h2 className="h5 mb-0">Notas de crédito</h2></div><div className="table-responsive"><table className="table table-sm table-hover align-middle mb-0"><thead><tr><th>Código</th><th>Venta</th><th>Motivo</th><th>Fecha</th><th>Total</th><th>Documento</th></tr></thead><tbody>{notes.map((note) => <tr key={note.code}><td>{note.code}</td><td>{note.saleCode}</td><td>{note.reason}</td><td>{String(note.createdAt || '').slice(0, 10)}</td><td>{price(note.amount)}</td><td><Link to={`/admin/notas-credito/${encodeURIComponent(note.code)}`}>Ver documento</Link></td></tr>)}</tbody></table></div></section>
+      <section className="card admin-card"><div className="card-header"><h2 className="h5 mb-0">Notas de crédito</h2></div><div className="table-responsive"><table className="table table-sm table-hover align-middle mb-0"><thead><tr><th>Código</th><th>Venta</th><th>Motivo</th><th>Fecha</th><th>Total</th><th>Documento</th></tr></thead><tbody>{notes.map((note) => <tr key={note.code}><td>{note.code}</td><td>{note.saleCode}</td><td>{note.reason}</td><td>{formatFechaChile(note.createdAt)}</td><td>{price(note.amount)}</td><td><Link to={`/admin/notas-credito/${encodeURIComponent(note.code)}`}>Ver documento</Link></td></tr>)}</tbody></table></div></section>
+      <ConfirmDeleteDialog title="Cancelar pedido" confirmText="Sí, cancelar pedido" warning="El pedido quedará cancelado y no podrá confirmarse como pagado." itemName={`pedido ${pendingCancel?.saleCode}`} open={Boolean(pendingCancel)} onCancel={() => setPendingCancel(null)} onConfirm={async () => { await cancel(pendingCancel); setPendingCancel(null); }} />
       {invoice && selectedOrder && <div className="admin-modal-backdrop" role="presentation"><section className="admin-product-modal card" role="dialog" aria-modal="true" aria-labelledby="credit-note-title">
         <div className="card-header"><h2 className="h5 mb-0" id="credit-note-title">Emitir nota de crédito</h2></div>
         <form onSubmit={issueCreditNote}><div className="card-body"><p>Venta {selectedOrder.saleCode}</p><label className="form-label">Motivo<textarea className="form-control mb-3" name="reason" required rows="2" /></label>
           {invoice.items.map((item) => <label className="form-label d-flex justify-content-between gap-3" key={item.id}>{item.title} (compradas: {item.quantity})<input className="form-control form-control-sm return-quantity" aria-label={`Cantidad a devolver de ${item.title}`} type="number" min="0" max={item.quantity} value={returns[item.id] || ''} onChange={(event) => setReturns({ ...returns, [item.id]: event.target.value })} /></label>)}
         </div><div className="card-footer d-flex justify-content-end gap-2"><button className="btn btn-outline-secondary" type="button" onClick={() => { setInvoice(null); setSelectedOrder(null); }}>Cerrar</button><button className="btn btn-primary">Emitir nota y reponer stock</button></div></form>
+      </section></div>}
+      {paymentReviewOrder && <div className="admin-modal-backdrop" role="presentation"><section className="admin-product-modal card" role="dialog" aria-modal="true" aria-labelledby="payment-review-title">
+        <div className="card-header"><h2 className="h5 mb-0" id="payment-review-title">Pago recibido · requiere revisión</h2></div>
+        <div className="card-body"><p>Pedido <strong>{paymentReviewOrder.saleCode}</strong> · {price(paymentReviewOrder.totalAmount)}</p><p className="text-secondary">No se descontó stock porque la reserva venció y no había unidades disponibles.</p>
+          {paymentReviewAction === 'REFUND' && <label className="form-label">Referencia del reembolso realizado<input className="form-control" required value={paymentReviewNote} onChange={(event) => setPaymentReviewNote(event.target.value)} placeholder="ID de operación o comprobante" /></label>}
+          {paymentReviewAction === 'APPROVE' && <label className="form-label">Nota de revisión (opcional)<textarea className="form-control" rows="2" value={paymentReviewNote} onChange={(event) => setPaymentReviewNote(event.target.value)} /></label>}
+        </div>
+        <div className="card-footer d-flex flex-wrap justify-content-end gap-2">
+          <button className="btn btn-outline-secondary" type="button" onClick={() => setPaymentReviewOrder(null)}>Cerrar</button>
+          {paymentReviewAction ? <><button className="btn btn-outline-secondary" type="button" onClick={() => setPaymentReviewAction('')}>Volver</button><button className={`btn ${paymentReviewAction === 'APPROVE' ? 'btn-success' : 'btn-danger'}`} type="button" onClick={() => resolveReviewedPayment(paymentReviewAction)}>{paymentReviewAction === 'APPROVE' ? 'Aprobar pago y descontar stock' : 'Registrar reembolso realizado'}</button></>
+            : <><button className="btn btn-success" type="button" onClick={() => setPaymentReviewAction('APPROVE')}>Aprobar si hay stock</button><button className="btn btn-outline-danger" type="button" onClick={() => setPaymentReviewAction('REFUND')}>Registrar reembolso</button></>}
+        </div>
       </section></div>}
     </main>
   );

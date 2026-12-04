@@ -26,6 +26,8 @@ npm run build
 
 En el workspace combinado, el build sincroniza las fotografías desde `../r-joyas-backend/Fotos`; al clonar este repositorio por separado usa las copias incluidas en `public/uploads/fotos`. En Vercel, configure `VITE_API_BASE_URL` con la URL pública del backend, incluyendo `/api/v1`. `vercel.json` mantiene el fallback de React Router para rutas como `/catalogo` y `/admin`.
 
+El panel de Ventas incluye el POS de mostrador (efectivo/transferencia) y la revisión de pagos tardíos. El Dashboard e Inventario permite ajustar existencias con motivo y consultar el kardex; todas las ventas y devoluciones enlazadas al backend generan movimientos automáticamente.
+
 ## Variables de entorno
 
 Revise `.env.example` para la URL del API, Google OAuth, WhatsApp y el nombre del vendedor. No publique el archivo `.env`.
