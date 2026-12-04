@@ -337,10 +337,11 @@ export function PaymentMethodsAdminView() {
     setError('');
     setNotice('');
     try {
-      const saved = await adminApi('/admin/payment-settings', { method: 'PUT', body: JSON.stringify(form) });
-      setStatus(saved);
-      setForm((current) => ({ ...current, ...saved, apiKey: '', secretKey: '', transbankApiKey: '', mercadoPagoAccessToken: '' }));
-      setNotice('Medios de pago y disponibilidad actualizados.');
+      await adminApi('/admin/payment-settings', { method: 'PUT', body: JSON.stringify(form) });
+      const persisted = await adminApi('/admin/payment-settings');
+      setStatus(persisted);
+      setForm((current) => ({ ...current, ...persisted, apiKey: '', secretKey: '', transbankApiKey: '', mercadoPagoAccessToken: '' }));
+      setNotice('Configuración guardada. Las claves secretas se protegen y no vuelven a mostrarse.');
     } catch (saveError) {
       setError(saveError.message);
     } finally {

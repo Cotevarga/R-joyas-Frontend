@@ -2,9 +2,10 @@
   position: relative;
   isolation: isolate;
   display: inline-block;
-  padding: 12px 28px;
+  min-width: max-content;
+  padding: 14px 36px;
   overflow: visible !important;
-  line-height: 1.5;
+  line-height: 1.65;
   text-decoration: none;
   text-align: center;
 }
@@ -12,7 +13,7 @@
 .brand-logo__watermark {
   position: absolute;
   z-index: -1;
-  top: 43%;
+  top: 50%;
   left: 50%;
   transform: translate(-50%, -50%);
   color: rgb(192 197 206 / 34%);
@@ -31,7 +32,8 @@
   color: transparent;
   font-family: 'Great Vibes', cursive;
   font-size: 36px;
-  line-height: 1.5;
+  padding-inline: .12em;
+  line-height: 1.7;
   white-space: nowrap;
   text-shadow: 0 1px 8px rgb(255 255 255 / 12%);
 }
@@ -61,18 +63,18 @@
 
 .brand-logo--dark {
   align-self: center;
-  padding: 14px 28px;
+  padding: 20px 42px;
 }
 
 .brand-logo--dark .brand-logo__watermark {
-  top: 44%;
+  top: 50%;
   background: linear-gradient(180deg, #4a4d55 0%, #2b2d33 100%);
   background-clip: text;
   -webkit-background-clip: text;
   color: transparent;
   -webkit-text-fill-color: transparent;
   -webkit-text-stroke: 1px #1c1c1e;
-  font-size: 116px;
+  font-size: 104px;
 }
 
 .brand-logo--dark .brand-logo__name {
@@ -91,6 +93,8 @@
 }
 
 @media (max-width: 520px) {
+  .brand-logo { padding-inline: 28px; }
+
   .brand-logo--compact .brand-logo__name {
     font-size: 26px;
   }
@@ -102,4 +106,6 @@
   .brand-logo--dark .brand-logo__name {
     font-size: 38px;
   }
+
+  .brand-logo--dark { padding-inline: 34px; }
 }
