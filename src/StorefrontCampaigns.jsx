@@ -59,10 +59,10 @@ export function HeroCarousel() {
   }, []);
 
   useEffect(() => {
-    if (slides.length < 2) return undefined;
-    const timer = window.setInterval(() => setActive((index) => (index + 1) % slides.length), 5000);
-    return () => window.clearInterval(timer);
-  }, [slides.length]);
+    if (slides.length < 2 || slides[active]?.mediaType === 'VIDEO') return undefined;
+    const timer = window.setTimeout(() => setActive((index) => (index + 1) % slides.length), 5000);
+    return () => window.clearTimeout(timer);
+  }, [active, slides]);
 
   const move = (offset) => setActive((index) => (index + offset + slides.length) % slides.length);
   if (loading) return <div className="hero-skeleton" role="status" aria-label="Cargando campañas" />;
@@ -92,7 +92,7 @@ export function HeroCarousel() {
           event.currentTarget.src = '/placeholder-jewel.svg';
         }} />;
         const media = isVideo
-          ? index === active && <video className="hero-slide__video" src={item.imageUrl} autoPlay muted loop playsInline aria-hidden="true" />
+          ? index === active && <video className="hero-slide__video" src={item.imageUrl} autoPlay muted loop={slides.length === 1} playsInline aria-hidden="true" onEnded={() => { if (slides.length > 1) move(1); }} />
           : image;
         return itemUrl
           ? <a {...props} key={item.id || `${item.title || 'slide'}-${index}`} href={itemUrl} aria-label={`Abrir campaña ${index + 1}`}>{media}</a>

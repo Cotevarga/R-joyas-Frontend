@@ -1,6 +1,6 @@
 // Runtime validation coverage for: RUT validation, cart totals, and catalog rendering.
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { BrowserRouter, MemoryRouter, Route, Routes } from 'react-router-dom';
 import { CartPage, CartProvider, Catalog, Checkout, ReceiptPage } from '../App.jsx';
 import BrandLogo from '../BrandLogo.jsx';
@@ -11,6 +11,7 @@ import { CampaignAdmin, HeroCarousel, PromoModal } from '../StorefrontCampaigns.
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   localStorage.clear();
   sessionStorage.clear();
   vi.restoreAllMocks();
@@ -204,6 +205,43 @@ describe('desglose de IVA visible solo en la boleta', () => {
       expect(container.querySelectorAll('.hero-slide__video')).toHaveLength(1);
       fireEvent.click(screen.getByRole('button', { name: 'Imagen siguiente' }));
       expect(container.querySelector('.hero-slide__video')).toBeNull();
+    });
+
+    it('mantiene el video hasta su final y muestra la imagen siguiente durante cinco segundos', async () => {
+      vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: async () => [
+          { id: 21, title: 'Video completo', imageUrl: '/uploads/fotos/hero.mp4', mediaType: 'VIDEO' },
+          { id: 22, title: 'Imagen siguiente', imageUrl: '/uploads/fotos/A001.jpg', mediaType: 'IMAGE' }
+        ]
+      }));
+
+      const { container } = render(<HeroCarousel />);
+      expect(await screen.findByRole('heading', { name: 'Video completo' })).toBeTruthy();
+      const video = container.querySelector('.hero-slide__video');
+      expect(video.loop).toBe(false);
+      vi.useFakeTimers();
+      act(() => vi.advanceTimersByTime(20000));
+      expect(screen.getByRole('heading', { name: 'Video completo' })).toBeTruthy();
+      fireEvent.ended(video);
+      expect(screen.getByRole('heading', { name: 'Imagen siguiente' })).toBeTruthy();
+      act(() => vi.advanceTimersByTime(4999));
+      expect(screen.getByRole('heading', { name: 'Imagen siguiente' })).toBeTruthy();
+      act(() => vi.advanceTimersByTime(1));
+      expect(screen.getByRole('heading', { name: 'Video completo' })).toBeTruthy();
+    });
+
+    it('repite un video cuando es el único elemento del carrusel', async () => {
+      vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: async () => [{ id: 21, title: 'Video único', imageUrl: '/uploads/fotos/hero.mp4', mediaType: 'VIDEO' }]
+      }));
+
+      const { container } = render(<HeroCarousel />);
+      expect(await screen.findByRole('heading', { name: 'Video único' })).toBeTruthy();
+      expect(container.querySelector('.hero-slide__video').loop).toBe(true);
     });
 
     it('mantiene clickeable la imagen del hero aunque muestre título y botón', async () => {

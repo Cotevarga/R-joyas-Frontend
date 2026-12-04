@@ -49,7 +49,7 @@ Inicia sesión con una cuenta cuyo rol sea `ADMIN`. El panel no se muestra a cli
 | Dashboard e inventario | Crear o editar productos, cargar imágenes, gestionar SKU, categoría, costo, precio, descuento, stock, peso, descripción y estado. El costo y el margen son visibles solo para administradores. |
 | Ventas, boletas y notas de crédito | Registrar ventas de mostrador con el POS, revisar órdenes y comprobantes, confirmar pagos manuales, cancelar órdenes pendientes y emitir devoluciones parciales o totales de ventas pagadas. |
 | Clientes y usuarios | Consultar clientes y administrar cuentas, datos y roles. No es posible desactivar ni eliminar la cuenta administradora con la que se está operando. |
-| Banners y ventanas flotantes | Administrar el carrusel de inicio y múltiples ventanas promocionales con imágenes o videos. Los videos MP4 y WebM pueden pesar hasta 100 MB; en la tienda se reproducen silenciados y en bucle. |
+| Banners y ventanas flotantes | Administrar el carrusel de inicio y múltiples ventanas promocionales con imágenes o videos MP4 o WebM de hasta 100 MB. Los videos se reproducen silenciados; en el carrusel se muestra el video completo antes de avanzar, o se repite si es el único elemento. Las ventanas promocionales reproducen el video en bucle. |
 | Blog y Quiénes Somos | Mantener artículos publicados y editar títulos y párrafos de historia, calidad de Plata 925 y compromiso del equipo. |
 | Mensajes y reclamos | Revisar mensajes y cambiar su estado a NUEVO, EN_REVISION o RESUELTO. |
 | Envíos e impuestos | Activar/desactivar cobro de envío, IVA y envío por pagar; filtrar comunas por región o texto, fijar tarifa y habilitar cobertura. |
