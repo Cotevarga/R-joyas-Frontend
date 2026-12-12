@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildOrderWhatsAppUrl, normalizeWhatsAppPhone } from './whatsapp.js';
+import { buildOrderWhatsAppUrl, normalizeWhatsAppPhone } from '../src/lib/whatsapp.js';
 
 describe('WhatsApp customer contact', () => {
   it.each([

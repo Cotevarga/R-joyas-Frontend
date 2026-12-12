@@ -2,8 +2,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/react';
 import { StrictMode } from 'react';
-import App from './App.jsx';
-import ErrorBoundary from './ErrorBoundary.jsx';
+import App from '../src/App.jsx';
+import ErrorBoundary from '../src/ErrorBoundary.jsx';
 
 afterEach(() => {
   cleanup();

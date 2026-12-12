@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { calculateCartTotal, isValidChileanRut } from './store.js';
-import { formatFechaChile } from './dates.js';
+import { calculateCartTotal, isValidChileanRut } from '../src/lib/store.js';
+import { formatFechaChile } from '../src/lib/dates.js';
 
 describe('Chilean store helpers', () => {
   it('validates Chilean RUTs including formatting and rejects invalid check digits', () => {

@@ -1,7 +1,7 @@
 // Runtime validation coverage for: visible fallback after an uncaught render error.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/react';
-import ErrorBoundary from './ErrorBoundary.jsx';
+import ErrorBoundary from '../src/ErrorBoundary.jsx';
 
 afterEach(() => {
   cleanup();

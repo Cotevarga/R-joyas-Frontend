@@ -2,12 +2,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { BrowserRouter, MemoryRouter, Route, Routes } from 'react-router-dom';
-import { CartPage, CartProvider, Catalog, Checkout, ReceiptPage } from '../App.jsx';
-import BrandLogo from '../BrandLogo.jsx';
-import GoogleAuthOption from '../GoogleAuthOption.jsx';
-import { calculateCartTotal, cartItemKey, effectiveProductPrice, isValidChileanRut, resolveProductImage } from './store.js';
-import { AboutPage, AdminBlogPage, BlogPage } from '../Editorial.jsx';
-import { CampaignAdmin, HeroCarousel, PromoModal } from '../StorefrontCampaigns.jsx';
+import { CartPage, CartProvider, Catalog, Checkout, ReceiptPage } from '../src/App.jsx';
+import BrandLogo from '../src/BrandLogo.jsx';
+import GoogleAuthOption from '../src/GoogleAuthOption.jsx';
+import { calculateCartTotal, cartItemKey, effectiveProductPrice, isValidChileanRut, resolveProductImage } from '../src/lib/store.js';
+import { AboutPage, AdminBlogPage, BlogPage } from '../src/Editorial.jsx';
+import { CampaignAdmin, HeroCarousel, PromoModal } from '../src/StorefrontCampaigns.jsx';
 
 afterEach(() => {
   cleanup();
